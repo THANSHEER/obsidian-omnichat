@@ -39,8 +39,8 @@ class ConfirmModal extends Modal {
 	onOpen(): void {
 		this.contentEl.createEl("p", { text: this.message });
 		const btns = this.contentEl.createDiv({ cls: "modal-button-container" });
-		btns.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
-		const ok = btns.createEl("button", { text: "Clear all", cls: "mod-warning" });
+		btns.createEl("button", { text: t("common.cancel") }).addEventListener("click", () => this.close());
+		const ok = btns.createEl("button", { text: t("common.clearAll"), cls: "mod-warning" });
 		ok.addEventListener("click", () => { this.close(); this.onConfirm(); });
 	}
 
@@ -306,9 +306,9 @@ export class AIChatView extends ItemView {
 
 		this.fallbackEl = frame.createDiv({ cls: "ai-chat-browser-fallback" });
 		this.fallbackEl.setAttribute("role", "alert");
-		this.fallbackMsgEl = this.fallbackEl.createEl("p", { text: "Could not load the AI service." });
-		this.fallbackEl.createEl("p", { text: "Check your connection and ensure Obsidian's web viewer is enabled." });
-		this.fallbackRetryEl = this.fallbackEl.createEl("button", { cls: "mod-cta", text: "Reload" });
+		this.fallbackMsgEl = this.fallbackEl.createEl("p", { text: t("view.fallback.default") });
+		this.fallbackEl.createEl("p", { text: t("view.fallback.hint") });
+		this.fallbackRetryEl = this.fallbackEl.createEl("button", { cls: "mod-cta", text: t("common.reload") });
 		this.fallbackRetryEl.setAttribute("aria-label", "Reload the AI service");
 		this.fallbackRetryEl.addEventListener("click", () => this.reloadWebview());
 		this.fallbackEl.hide();
@@ -475,7 +475,7 @@ export class AIChatView extends ItemView {
 		this.templateOptionsSig = sig;
 
 		this.templatesSelectEl.empty();
-		const ph = this.templatesSelectEl.createEl("option", { text: "Templates…" });
+		const ph = this.templatesSelectEl.createEl("option", { text: t("view.context.templatesShort") });
 		ph.value = "";
 		ph.disabled = true;
 		for (const t of templates) {
@@ -492,24 +492,24 @@ export class AIChatView extends ItemView {
 		// ── Left: action buttons ───────────────────────────────
 		const actions = bar.createDiv({ cls: "vc-ctx-actions" });
 
-		const ctxBtn = actions.createEl("button", { cls: "vc-ctx-btn", text: "Add context" });
-		ctxBtn.title = "Add notes or folders to context";
-		ctxBtn.setAttribute("aria-label", "Add notes or folders to context");
+		const ctxBtn = actions.createEl("button", { cls: "vc-ctx-btn", text: t("view.context.addLabel") });
+		ctxBtn.title = t("view.context.addTitle");
+		ctxBtn.setAttribute("aria-label", t("view.context.addTitle"));
 		ctxBtn.addEventListener("click", (e: MouseEvent) => {
 			const menu = new Menu();
-			menu.addItem(i => i.setTitle("Active note").setIcon("file").onClick(() => this.addActiveFile()));
-			menu.addItem(i => i.setTitle("Open tabs").setIcon("files").onClick(() => this.addAllOpenFiles()));
+			menu.addItem(i => i.setTitle(t("view.context.menuActiveNote")).setIcon("file").onClick(() => this.addActiveFile()));
+			menu.addItem(i => i.setTitle(t("view.context.menuOpenTabs")).setIcon("files").onClick(() => this.addAllOpenFiles()));
 			menu.addSeparator();
-			menu.addItem(i => i.setTitle("Pick note…").setIcon("file-search").onClick(() => this.addFile()));
-			menu.addItem(i => i.setTitle("Pick folder…").setIcon("folder-open").onClick(() => this.addFolder()));
+			menu.addItem(i => i.setTitle(t("view.context.menuPickNote")).setIcon("file-search").onClick(() => this.addFile()));
+			menu.addItem(i => i.setTitle(t("view.context.menuPickFolder")).setIcon("folder-open").onClick(() => this.addFolder()));
 			menu.showAtMouseEvent(e);
 		});
 
 		if (s.promptTemplates.length > 0) {
 			const wrap = actions.createDiv({ cls: "vc-select-wrap vc-templates-wrap" });
 			this.templatesSelectEl = wrap.createEl("select", { cls: "vc-templates-select" });
-			this.templatesSelectEl.setAttribute("aria-label", "Insert a prompt template");
-			this.templatesSelectEl.title = "Insert a prompt template into the chat";
+			this.templatesSelectEl.setAttribute("aria-label", t("view.context.templateTitle"));
+			this.templatesSelectEl.title = t("view.context.templateTitle");
 			this.populateTemplateOptions();
 			this.templatesSelectEl.addEventListener("change", () => {
 				const tmpl = this.plugin.settings.promptTemplates.find(t => t.id === this.templatesSelectEl?.value);
@@ -527,19 +527,19 @@ export class AIChatView extends ItemView {
 		this.ctxCountEl.setAttribute("aria-label", "Show context items");
 		this.ctxCountEl.addEventListener("click", () => this.toggleContextList());
 
-		this.addBtnEl = right.createEl("button", { cls: "vc-add-btn", text: "Add" });
-		this.addBtnEl.title = "Send context into the active AI chat (clipboard fallback if needed)";
-		this.addBtnEl.setAttribute("aria-label", "Send context into the active AI chat");
+		this.addBtnEl = right.createEl("button", { cls: "vc-add-btn", text: t("view.context.addShort") });
+		this.addBtnEl.title = t("view.context.sendTitle");
+		this.addBtnEl.setAttribute("aria-label", t("view.context.sendTitle"));
 		this.addBtnEl.addEventListener("click", () => void this.handleAddContext());
 
-		this.copyCtxBtnEl = right.createEl("button", { cls: "vc-copy-ctx-btn", text: "Copy" });
-		this.copyCtxBtnEl.title = "Copy context to the clipboard";
-		this.copyCtxBtnEl.setAttribute("aria-label", "Copy context to the clipboard");
+		this.copyCtxBtnEl = right.createEl("button", { cls: "vc-copy-ctx-btn", text: t("view.context.copyLabel") });
+		this.copyCtxBtnEl.title = t("view.context.copyTitle");
+		this.copyCtxBtnEl.setAttribute("aria-label", t("view.context.copyTitle"));
 		this.copyCtxBtnEl.addEventListener("click", () => void this.handleCopyContext());
 
-		const saveBtn = right.createEl("button", { cls: "vc-save-btn", text: "Save" });
-		saveBtn.title = "Copy AI text first, then save it to your vault";
-		saveBtn.setAttribute("aria-label", "Save AI response to vault");
+		const saveBtn = right.createEl("button", { cls: "vc-save-btn", text: t("view.context.saveShort") });
+		saveBtn.title = t("view.context.saveTitle");
+		saveBtn.setAttribute("aria-label", t("view.context.saveTitle"));
 		saveBtn.addEventListener("click", () => void this.saveSelection());
 
 		this.updateContextCount();
@@ -903,7 +903,7 @@ export class AIChatView extends ItemView {
 		}
 
 		const footer = list.createDiv({ cls: "vc-ctx-list-footer" });
-		footer.createEl("button", { cls: "vc-ctx-clear-btn", text: "Clear all" })
+		footer.createEl("button", { cls: "vc-ctx-clear-btn", text: t("common.clearAll") })
 			.addEventListener("click", () => this.confirmClearAll());
 
 		this.contextListEl = list;
@@ -936,19 +936,19 @@ export class AIChatView extends ItemView {
 
 	addActiveFile(): void {
 		const f = this.app.workspace.getActiveFile();
-		if (!f) { new Notice("No active file."); return; }
-		if (this.items.some(i => i.path === f.path)) { new Notice("Already in context."); return; }
+		if (!f) { new Notice(t("view.notice.noActiveFile")); return; }
+		if (this.items.some(i => i.path === f.path)) { new Notice(t("view.notice.alreadyInContext")); return; }
 		this.items.push({ path: f.path, type: "file", displayName: f.basename });
 		this.openContextList();
 		this.syncItems();
 	}
 
 	addFileFromExternal(file: TFile): void {
-		if (this.items.some(i => i.path === file.path)) { new Notice(`"${file.basename}" is already in context.`); return; }
+		if (this.items.some(i => i.path === file.path)) { new Notice(t("view.notice.fileAlreadyInContext", { name: file.basename })); return; }
 		this.items.push({ path: file.path, type: "file", displayName: file.basename });
 		this.openContextList();
 		this.syncItems();
-		new Notice(`Added "${file.basename}" to OmniChat context.`);
+		new Notice(t("view.notice.addedFileToContext", { name: file.basename }));
 	}
 
 	private addAllOpenFiles(): void {
@@ -956,7 +956,7 @@ export class AIChatView extends ItemView {
 			.getLeavesOfType("markdown")
 			.map(l => (l.view as unknown as { file?: TFile }).file)
 			.filter((f): f is TFile => f instanceof TFile);
-		if (!open.length) { new Notice("No open Markdown files."); return; }
+		if (!open.length) { new Notice(t("view.notice.noOpenMarkdownFiles")); return; }
 		let added = 0;
 		for (const f of open) {
 			if (!this.items.some(i => i.path === f.path)) {
@@ -965,11 +965,11 @@ export class AIChatView extends ItemView {
 			}
 		}
 		if (added > 0) {
-			new Notice(`Added ${added} file${added !== 1 ? "s" : ""} to context.`);
+			new Notice(t("view.notice.addedFilesToContext", { count: added }));
 			this.openContextList();
 			this.syncItems();
 		} else {
-			new Notice("All open files already in context.");
+			new Notice(t("view.notice.allOpenAlreadyInContext"));
 		}
 	}
 
@@ -1053,7 +1053,7 @@ export class AIChatView extends ItemView {
 	}
 
 	private async applyTemplate(text: string): Promise<void> {
-		if (!text.trim()) { new Notice("This template is empty — edit it in settings."); return; }
+		if (!text.trim()) { new Notice(t("view.notice.templateEmpty")); return; }
 		const resolved = this.resolveTemplateVariables(text);
 		if (this.currentMode === "agent") {
 			this.agentChat?.injectContext(resolved);
@@ -1064,9 +1064,9 @@ export class AIChatView extends ItemView {
 				// Clipboard write is a user-initiated fallback: direct injection failed,
 				// so the resolved template text (no external data) is copied on their behalf.
 				await navigator.clipboard.writeText(resolved);
-				new Notice("Template copied — paste with Cmd+V / Ctrl+V.");
+				new Notice(t("view.notice.templateCopied"));
 			} catch {
-				new Notice("Couldn't insert or copy the template.");
+				new Notice(t("view.notice.templateCopyFailed"));
 			}
 		}
 	}
@@ -1099,33 +1099,33 @@ export class AIChatView extends ItemView {
 	}
 
 	private async handleAddContext(): Promise<void> {
-		if (!this.items.length) { new Notice("Add some notes to context first."); return; }
+		if (!this.items.length) { new Notice(t("view.notice.addNotesFirst")); return; }
 		const s = this.plugin.settings;
 		this.isAdding = true;
 		this.updateContextCount();
 		try {
 			const parts = await this.readContextParts();
-			if (!parts.length) { new Notice("No readable notes found."); return; }
+			if (!parts.length) { new Notice(t("view.notice.noReadableNotes")); return; }
 			const { text, truncated } = buildContextString(parts, s.maxContextLength, s.contextPrefix);
-			if (truncated) new Notice("Context truncated — limit reached.");
+			if (truncated) new Notice(t("view.notice.contextTruncated"));
 			if (this.currentMode === "agent") {
 				this.agentChat?.injectContext(text);
-				new Notice("Context added to agent chat.");
+				new Notice(t("view.notice.contextAddedAgent"));
 				if (s.autoClearContext) this.clearAll();
 				return;
 			}
 			if (await this.injectIntoWebview(text)) {
-				new Notice("Context pasted in chat.");
+				new Notice(t("view.notice.contextPasted"));
 			} else {
 				// Clipboard write is a user-initiated fallback: direct injection failed,
 				// so the user's own note content is copied on their behalf.
 				await navigator.clipboard.writeText(text);
-				new Notice("Context copied — paste with Cmd+V / Ctrl+V.");
+				new Notice(t("view.notice.contextCopiedPaste"));
 			}
 			if (s.autoClearContext) this.clearAll();
 		} catch (err) {
 			console.error("OmniChat: failed to add context", err);
-			new Notice("Couldn't read one or more notes — see console for details.");
+			new Notice(t("view.notice.contextReadFailed"));
 		} finally {
 			this.isAdding = false;
 			this.updateContextCount();
@@ -1133,20 +1133,20 @@ export class AIChatView extends ItemView {
 	}
 
 	private async handleCopyContext(): Promise<void> {
-		if (!this.items.length) { new Notice("Add some notes to context first."); return; }
+		if (!this.items.length) { new Notice(t("view.notice.addNotesFirst")); return; }
 		try {
 			const s     = this.plugin.settings;
 			const parts = await this.readContextParts();
-			if (!parts.length) { new Notice("No readable notes found."); return; }
+			if (!parts.length) { new Notice(t("view.notice.noReadableNotes")); return; }
 			const { text, truncated } = buildContextString(parts, s.maxContextLength, s.contextPrefix);
-			if (truncated) new Notice("Context truncated — limit reached.");
+			if (truncated) new Notice(t("view.notice.contextTruncated"));
 			// Clipboard write is intentional: the user clicked "Copy" to copy
 			// their own note context to the clipboard for manual pasting.
 			await navigator.clipboard.writeText(text);
-			new Notice("Context copied to clipboard.");
+			new Notice(t("view.notice.contextCopied"));
 		} catch (err) {
 			console.error("OmniChat: failed to copy context", err);
-			new Notice("Couldn't copy context — see console for details.");
+			new Notice(t("view.notice.contextCopyFailed"));
 		}
 	}
 
@@ -1158,7 +1158,7 @@ export class AIChatView extends ItemView {
 			text = await this.extractLastWebviewResponse();
 		}
 		if (!text) {
-			new Notice("Select the text you want to save in the chat first.");
+			new Notice(t("view.notice.selectTextToSave"));
 			return;
 		}
 		const serviceKey  = getServiceKey(this.activeUrl);
@@ -1296,15 +1296,15 @@ export class AIChatView extends ItemView {
 		const text    = this.pendingText;
 		this.pendingText = null;
 		if (await this.injectIntoWebview(text)) {
-			new Notice("Selection sent to AI.");
+			new Notice(t("view.notice.selectionSent"));
 		} else {
 			try {
 				// Clipboard write is a user-initiated fallback: direct injection failed,
 				// so the user's editor selection is copied on their behalf.
 				await navigator.clipboard.writeText(text);
-				new Notice("Selection copied — paste with Cmd+V / Ctrl+V.");
+				new Notice(t("view.notice.selectionCopied"));
 			} catch {
-				new Notice("Couldn't send or copy the selection.");
+				new Notice(t("view.notice.selectionFailed"));
 			}
 		}
 	}

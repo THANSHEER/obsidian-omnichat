@@ -2,6 +2,7 @@ import { App, Editor, FuzzySuggestModal, Notice } from "obsidian";
 import AIChatPlugin from "../main";
 import { SERVICE_META } from "../constants";
 import { PromptTemplate } from "../settings";
+import { t } from "../i18n";
 
 class TemplatePickerModal extends FuzzySuggestModal<PromptTemplate> {
 	private readonly templates: PromptTemplate[];
@@ -11,7 +12,7 @@ class TemplatePickerModal extends FuzzySuggestModal<PromptTemplate> {
 		super(app);
 		this.templates = templates;
 		this.onSelect  = onSelect;
-		this.setPlaceholder("Pick a template…");
+		this.setPlaceholder(t("view.context.templatePlaceholder"));
 	}
 
 	getItems(): PromptTemplate[]                   { return this.templates; }
@@ -22,7 +23,7 @@ class TemplatePickerModal extends FuzzySuggestModal<PromptTemplate> {
 export function registerCommands(plugin: AIChatPlugin): void {
 	plugin.addCommand({
 		id: "open",
-		name: "Open",
+		name: t("cmd.open"),
 		callback: () => void plugin.openAIChat(),
 	});
 
@@ -32,100 +33,100 @@ export function registerCommands(plugin: AIChatPlugin): void {
 	for (const svc of SERVICE_META) {
 		plugin.addCommand({
 			id: `open-${svc.key}`,
-			name: `Open ${svc.label}`,
+			name: t("cmd.openService", { service: svc.label }),
 			callback: () => void plugin.openService(svc.key),
 		});
 	}
 
 	plugin.addCommand({
 		id: "open-split-panel",
-		name: "Open split panel",
+		name: t("cmd.openSplitPanelShort"),
 		callback: () => void plugin.openSplitPanel(),
 	});
 
 	plugin.addCommand({
 		id: "open-agent-gui",
-		name: "Open agent GUI",
+		name: t("cmd.openAgentGui"),
 		callback: () => void plugin.openAgentGUI(),
 	});
 
 	plugin.addCommand({
 		id: "toggle-dual-mode",
-		name: "Toggle between browser and agent mode",
+		name: t("cmd.toggleDualMode"),
 		callback: () => void plugin.toggleDualMode(),
 	});
 
 	plugin.addCommand({
 		id: "open-claude-agent",
-		name: "Open Claude Code agent",
+		name: t("cmd.openClaudeAgent"),
 		callback: () => void plugin.openAgentGUI("claude-cli"),
 	});
 
 	plugin.addCommand({
 		id: "open-antigravity-agent",
-		name: "Open Antigravity CLI agent",
+		name: t("cmd.openAntigravityAgent"),
 		callback: () => void plugin.openAgentGUI("antigravity-cli"),
 	});
 
 	plugin.addCommand({
 		id: "open-codex-agent",
-		name: "Open OpenAI Codex agent",
+		name: t("cmd.openCodexAgent"),
 		callback: () => void plugin.openAgentGUI("codex-cli"),
 	});
 
 	plugin.addCommand({
 		id: "send-selection",
-		name: "Send selected text to AI",
+		name: t("cmd.sendSelectionToAi"),
 		editorCallback: (editor: Editor) => void plugin.sendSelectionToAI(editor.getSelection()),
 	});
 
 	plugin.addCommand({
 		id: "toggle",
-		name: "Toggle sidebar",
+		name: t("cmd.toggleSidebar"),
 		callback: () => void plugin.toggleView(),
 	});
 
 	plugin.addCommand({
 		id: "cycle-service",
-		name: "Cycle to next AI service",
+		name: t("cmd.cycleNextService"),
 		callback: () => void plugin.cycleService(),
 	});
 
 	plugin.addCommand({
 		id: "add-active-note-to-context",
-		name: "Add active note to context",
+		name: t("cmd.addActiveNoteToContext"),
 		callback: () => void plugin.addActiveNoteToContext(),
 	});
 
 	plugin.addCommand({
 		id: "clear-all-context",
-		name: "Clear all context",
+		name: t("cmd.clearAllContext"),
 		callback: () => void plugin.clearAllContext(),
 	});
 
 	plugin.addCommand({
 		id: "save-ai-response",
-		name: "Save AI response",
+		name: t("cmd.saveAiResponse"),
 		callback: () => void plugin.saveAIResponse(),
 	});
 
 	plugin.addCommand({
 		id: "send-selection-with-template",
-		name: "Send selection with template",
+		name: t("cmd.sendSelectionWithTemplate"),
 		editorCallback: (editor: Editor) => {
 			const selection = editor.getSelection();
-			if (!selection.trim()) { new Notice("Select some text first."); return; }
+			if (!selection.trim()) { new Notice(t("cmd.notice.selectTextFirst")); return; }
 			const templates = plugin.settings.promptTemplates;
-			if (!templates.length) { new Notice("No prompt templates configured — add one in settings."); return; }
-			new TemplatePickerModal(plugin.app, templates, (t) => {
-				void plugin.sendSelectionWithTemplate(selection, t.text);
+			if (!templates.length) { new Notice(t("cmd.notice.noTemplates")); return; }
+			new TemplatePickerModal(plugin.app, templates, (tmpl) => {
+				void plugin.sendSelectionWithTemplate(selection, tmpl.text);
 			}).open();
 		},
 	});
 
 	plugin.addCommand({
 		id: "show-release-notes",
-		name: "Show release notes",
+		name: t("cmd.showReleaseNotes"),
 		callback: () => void plugin.showReleaseNotesModal(),
 	});
 }

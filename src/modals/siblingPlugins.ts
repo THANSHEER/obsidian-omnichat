@@ -1,4 +1,5 @@
 import { sanitizeHTMLToDom } from "obsidian";
+import { t } from "../i18n";
 
 export interface SiblingPluginInfo {
 	id: string;
@@ -88,7 +89,7 @@ export function renderSiblingPluginsSection(containerEl: HTMLElement): void {
 	const section = containerEl.createDiv({ cls: "oc-sibling-section" });
 
 	const header = section.createDiv({ cls: "oc-sibling-header" });
-	header.createSpan({ cls: "oc-sibling-title", text: "Other plugins from the creator" });
+	header.createSpan({ cls: "oc-sibling-title", text: t("modal.whatsNew.otherPlugins") });
 
 	const cardsContainer = section.createDiv({ cls: "oc-sibling-cards" });
 
@@ -111,7 +112,7 @@ export function renderSiblingPluginsSection(containerEl: HTMLElement): void {
 		const actionWrap = card.createDiv({ cls: "oc-sibling-card-action" });
 		const btn = actionWrap.createEl("button", {
 			cls: "oc-sibling-btn",
-			text: "View plugin",
+			text: t("modal.whatsNew.viewPlugin"),
 		});
 		btn.addEventListener("click", () => {
 			window.open(plugin.githubUrl, "_blank");

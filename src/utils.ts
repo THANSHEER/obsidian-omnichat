@@ -258,7 +258,7 @@ export function formatAIResponseText(text: string): string {
  * Chromium, but strips Electron/Obsidian tokens that AI sites use to block embeds.
  */
 export function getCleanUserAgent(ua: string = ""): string {
-	const hostUa = ua.trim() || (typeof navigator !== "undefined" ? navigator["userAgent"] : "");
+	const hostUa = ua.trim();
 	const cleaned = hostUa
 		.replace(/\s*Electron\/[\d.]+/gi, "")
 		.replace(/\s*obsidian\/[\d.]+/gi, "")
@@ -579,9 +579,9 @@ export function isGoogleAuthUrl(url: string): boolean {
  * Generates a clean Firefox User-Agent matching the host platform/OS.
  */
 export function getFirefoxUserAgent(ua: string = ""): string {
-	const hostUa = ua.trim() || (typeof navigator !== "undefined" ? navigator["userAgent"] : "");
-	const isWin = /Windows/i.test(hostUa) || (typeof Platform !== "undefined" && Platform.isWin);
-	const isLinux = /Linux/i.test(hostUa) || (typeof Platform !== "undefined" && Platform.isLinux);
+	const hostUa = ua.trim();
+	const isWin = /Windows/i.test(hostUa) || (!hostUa && typeof Platform !== "undefined" && Platform.isWin);
+	const isLinux = /Linux/i.test(hostUa) || (!hostUa && typeof Platform !== "undefined" && Platform.isLinux);
 
 	const osToken = isWin
 		? "Windows NT 10.0; Win64; x64"

@@ -1,4 +1,5 @@
 import { App, FuzzySuggestModal, TFile } from "obsidian";
+import { t } from "../i18n";
 
 export class FilePickerModal extends FuzzySuggestModal<TFile> {
 	private onSelect: (file: TFile) => void;
@@ -6,7 +7,7 @@ export class FilePickerModal extends FuzzySuggestModal<TFile> {
 	constructor(app: App, onSelect: (file: TFile) => void) {
 		super(app);
 		this.onSelect = onSelect;
-		this.setPlaceholder("Type to search notes…");
+		this.setPlaceholder(t("modal.picker.notesPlaceholder"));
 	}
 
 	getItems(): TFile[] {

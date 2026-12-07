@@ -1,5 +1,6 @@
 import { App, Modal } from "obsidian";
 import { productFormSiteUrl } from "../feedback/constants";
+import { t } from "../i18n";
 
 /**
  * Feedback is collected on the Geekstash website, not inside the plugin
@@ -19,17 +20,17 @@ export class FeedbackModal extends Modal {
 		contentEl.empty();
 		contentEl.addClass("oc-feedback-modal");
 
-		contentEl.createEl("h3", { text: "Send feedback" });
+		contentEl.createEl("h3", { text: t("modal.feedback.title") });
 		contentEl.createEl("p", {
-			text: "Feedback opens in your browser on the OmniChat feedback page.",
+			text: t("modal.feedback.lead"),
 			cls: "oc-feedback-lead",
 		});
 
 		const actions = contentEl.createDiv({ cls: "oc-feedback-actions" });
-		const cancelBtn = actions.createEl("button", { text: "Cancel" });
+		const cancelBtn = actions.createEl("button", { text: t("common.cancel") });
 		cancelBtn.addEventListener("click", () => this.close());
 
-		const openBtn = actions.createEl("button", { text: "Open feedback form", cls: "mod-cta" });
+		const openBtn = actions.createEl("button", { text: t("modal.feedback.openBtn"), cls: "mod-cta" });
 		openBtn.addEventListener("click", () => {
 			window.open(productFormSiteUrl("feedback", { topic: this.topic }), "_blank");
 			this.close();

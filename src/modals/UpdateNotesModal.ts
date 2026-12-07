@@ -80,7 +80,7 @@ export class UpdateNotesModal extends Modal {
 		if (this.notes?.htmlUrl) {
 			const ghLink = metaRow.createEl("a", {
 				cls: "oc-update-gh-link",
-				text: "View on GitHub →",
+				text: t("modal.whatsNew.viewOnGitHub"),
 				href: this.notes.htmlUrl,
 			});
 			ghLink.setAttr("target", "_blank");
@@ -95,10 +95,10 @@ export class UpdateNotesModal extends Modal {
 		} else {
 			const empty = body.createDiv({ cls: "oc-update-empty" });
 			empty.createEl("p", {
-				text: `Release notes for v${this.version} are not available offline or have not been published to GitHub yet.`,
+				text: t("modal.whatsNew.noNotesOffline", { version: this.version }),
 			});
 			const releasesLink = empty.createEl("a", {
-				text: "View releases on GitHub →",
+				text: t("modal.whatsNew.viewReleasesOnGitHub"),
 				href: `https://github.com/${GITHUB_REPO}/releases`,
 			});
 			releasesLink.setAttr("target", "_blank");

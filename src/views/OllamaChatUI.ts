@@ -1,5 +1,6 @@
 import { Notice, setIcon } from "obsidian";
 import type AIChatPlugin from "../main";
+import { t } from "../i18n";
 
 export class OllamaChatUI {
 	container: HTMLElement;
@@ -27,31 +28,31 @@ export class OllamaChatUI {
 		const header = this.container.createDiv({ cls: "ollama-glass-header" });
 		const title = header.createDiv({ cls: "ollama-header-title" });
 		title.createDiv({ cls: "ollama-glow-dot" });
-		title.createSpan({ cls: "ollama-gradient-text", text: "Ollama Local" });
+		title.createSpan({ cls: "ollama-gradient-text", text: t("agent.ollama.localTitle") });
 		
 		const selectWrapper = header.createDiv({ cls: "ollama-select-wrapper" });
 		this.modelSelect = selectWrapper.createEl("select", { cls: "ollama-model-select" });
-		this.modelSelect.createEl("option", { value: "", text: "No models found" });
+		this.modelSelect.createEl("option", { value: "", text: t("agent.ollama.noModels") });
 		selectWrapper.createDiv({ cls: "ollama-select-arrow" });
 		
 		const scrollArea = this.container.createDiv({ cls: "ollama-chat-scroll-area" });
 		this.chatLog = scrollArea.createDiv({ cls: "ollama-chat-log" });
 		
 		const welcomeCard = this.chatLog.createDiv({ cls: "ollama-welcome-card" });
-		welcomeCard.createEl("h4", { text: "Welcome to local AI" });
-		welcomeCard.createEl("p", { text: "Fully private, running right on your machine." });
+		welcomeCard.createEl("h4", { text: t("agent.ollama.welcomeTitle") });
+		welcomeCard.createEl("p", { text: t("agent.ollama.welcomeSubtitle") });
 		
 		const inputContainer = this.container.createDiv({ cls: "ollama-input-container" });
 		const inputGlass = inputContainer.createDiv({ cls: "ollama-input-glass" });
 		this.input = inputGlass.createEl("textarea", { cls: "ollama-input-box" });
-		this.input.placeholder = "Ask Ollama anything...";
+		this.input.placeholder = t("agent.placeholder.ollamaShort");
 		this.input.rows = 1;
 		
 		this.sendBtn = inputGlass.createEl("button", { cls: "ollama-send-btn" });
 		this.sendBtn.disabled = true;
 		setIcon(this.sendBtn, "send");
 		
-		const footerTextContainer = inputContainer.createDiv({ cls: "ollama-footer-text", text: "Powered by Ollama API at " });
+		const footerTextContainer = inputContainer.createDiv({ cls: "ollama-footer-text", text: t("agent.ollama.poweredBy") });
 		footerTextContainer.createSpan({ cls: "ollama-api-url-text", text: this.plugin.settings.ollamaApiUrl });
 		
 		this.setupListeners();
@@ -88,7 +89,7 @@ export class OllamaChatUI {
 			}
 		} catch {
 			this.modelSelect.empty();
-			this.modelSelect.createEl("option", { value: "", text: "Ollama not running?" });
+			this.modelSelect.createEl("option", { value: "", text: t("agent.ollama.notRunning") });
 		}
 	}
 	
@@ -146,7 +147,7 @@ export class OllamaChatUI {
 		const model = this.modelSelect.value;
 		if (!text) return;
 		if (!model) {
-			new Notice("No model selected or Ollama is not running.");
+			new Notice(t("agent.ollama.noModelSelected"));
 			return;
 		}
 		
@@ -218,12 +219,12 @@ export class OllamaChatUI {
 		} catch (err: unknown) {
 			if (err instanceof Error && err.name === "AbortError") {
 				botBubble.createEl("br");
-				botBubble.createEl("em", { text: "[generation stopped]" });
+				botBubble.createEl("em", { text: t("agent.stopped") });
 				this.history.push({ role: "assistant", content: fullResponse });
 			} else {
 				botBubble.empty();
 				const msg = err instanceof Error ? err.message : String(err);
-				botBubble.createSpan({ text: `Error connecting to Ollama: ${msg}` });
+				botBubble.createSpan({ text: t("agent.ollama.error", { error: msg }) });
 				((botBubble.lastChild as HTMLElement).style as unknown as Record<string, string>).color = "var(--text-error)";
 				console.error(err);
 			}

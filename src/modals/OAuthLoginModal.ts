@@ -1,5 +1,6 @@
 import { App, Modal, Notice } from "obsidian";
 import { getCleanUserAgent, getChromeStealthScript, isHostOrSubdomain, getFirefoxUserAgent, isGoogleAuthUrl } from "../utils";
+import { t } from "../i18n";
 
 type EmbeddedWebview = HTMLElement & {
 	src: string;
@@ -37,9 +38,9 @@ export class OAuthLoginModal extends Modal {
 
 		// Header
 		const header = contentEl.createDiv({ cls: "oc-oauth-header" });
-		header.createEl("h3", { text: "Sign in", cls: "oc-oauth-title" });
+		header.createEl("h3", { text: t("modal.auth.title"), cls: "oc-oauth-title" });
 		header.createEl("p", {
-			text: "Sign in with your account. This window will automatically close and refresh your chat once complete.",
+			text: t("modal.auth.subtitle"),
 			cls: "oc-oauth-subtitle",
 		});
 
@@ -106,7 +107,7 @@ export class OAuthLoginModal extends Modal {
 					this.completeTimer = window.setTimeout(() => {
 						this.close();
 						this.onSuccess();
-						new Notice("Signed in successfully.");
+						new Notice(t("modal.auth.signedInNotice"));
 					}, 800);
 				}
 			} catch {
@@ -143,15 +144,15 @@ export class OAuthLoginModal extends Modal {
 
 		// Footer Actions
 		const footer = contentEl.createDiv({ cls: "oc-oauth-footer" });
-		const cancelBtn = footer.createEl("button", { text: "Cancel" });
+		const cancelBtn = footer.createEl("button", { text: t("common.cancel") });
 		cancelBtn.addEventListener("click", () => this.close());
 
-		const doneBtn = footer.createEl("button", { text: "I'm signed in (done)", cls: "mod-cta" });
+		const doneBtn = footer.createEl("button", { text: t("modal.auth.done"), cls: "mod-cta" });
 		doneBtn.addEventListener("click", () => {
 			this.isCompleted = true;
 			this.close();
 			this.onSuccess();
-			new Notice("Reloading chat with signed-in session…");
+			new Notice(t("modal.auth.reloadingNotice"));
 		});
 	}
 

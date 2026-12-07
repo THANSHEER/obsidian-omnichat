@@ -1,6 +1,7 @@
 import { App, Modal, Notice, TFile } from "obsidian";
 import { FilePickerModal } from "./FilePickerModal";
 import { formatAIResponseText } from "../utils";
+import { t } from "../i18n";
 
 export class SaveDestinationModal extends Modal {
 	private text: string;
@@ -27,21 +28,21 @@ export class SaveDestinationModal extends Modal {
 		const { contentEl } = this;
 		contentEl.empty();
 
-		contentEl.createEl("h3", { text: "Save AI response" });
+		contentEl.createEl("h3", { text: t("modal.saveResponse.title") });
 		contentEl.createEl("p", {
-			text: "Where would you like to save this?",
+			text: t("modal.saveResponse.subtitle"),
 			cls: "save-dest-subtitle",
 		});
 
 		const btns = contentEl.createDiv({ cls: "save-dest-buttons" });
 
-		const newBtn = btns.createEl("button", { text: "New note", cls: "mod-cta save-dest-btn" });
+		const newBtn = btns.createEl("button", { text: t("modal.saveResponse.newNote"), cls: "mod-cta save-dest-btn" });
 		newBtn.addEventListener("click", () => { void this.saveAsNewNote(); });
 
-		const appendBtn = btns.createEl("button", { text: "Append to existing note", cls: "save-dest-btn" });
+		const appendBtn = btns.createEl("button", { text: t("modal.saveResponse.appendNote"), cls: "save-dest-btn" });
 		appendBtn.addEventListener("click", () => { this.appendToExisting(); });
 
-		const cursorBtn = btns.createEl("button", { text: "Insert at cursor", cls: "save-dest-btn" });
+		const cursorBtn = btns.createEl("button", { text: t("modal.saveResponse.insertCursor"), cls: "save-dest-btn" });
 		cursorBtn.addEventListener("click", () => { this.insertAtCursor(); });
 	}
 
@@ -49,11 +50,11 @@ export class SaveDestinationModal extends Modal {
 		this.close();
 		const editor = this.app.workspace.activeEditor?.editor;
 		if (!editor) {
-			new Notice("No active note open in the editor — open a note, place your cursor, then try again.");
+			new Notice(t("modal.saveResponse.noActiveNote"));
 			return;
 		}
 		editor.replaceSelection(this.text);
-		new Notice("Inserted at cursor.");
+		new Notice(t("modal.saveResponse.insertedCursor"));
 	}
 
 	private buildFrontmatter(now: Date): string {
@@ -76,12 +77,12 @@ export class SaveDestinationModal extends Modal {
 			const name = `AI Response ${dateStr} ${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-${ms3}`;
 			const path = `${folder}/${name}.md`;
 			const file = await this.app.vault.create(path, this.buildFrontmatter(now) + this.text);
-			new Notice(`Saved to ${file.path}`);
+			new Notice(t("modal.saveResponse.savedTo", { path: file.path }));
 			const leaf = this.app.workspace.getLeaf(false);
 			if (leaf) await leaf.openFile(file);
 		} catch (err) {
 			console.error("OmniChat: failed to save note", err);
-			new Notice("Couldn't save the note — see console for details.");
+			new Notice(t("modal.saveResponse.saveError"));
 		}
 	}
 
@@ -95,12 +96,12 @@ export class SaveDestinationModal extends Modal {
 			const existing  = await this.app.vault.read(file);
 			const separator = existing.trim() ? "\n\n---\n\n" : "";
 			await this.app.vault.modify(file, existing + separator + this.text);
-			new Notice(`Appended to ${file.path}`);
+			new Notice(t("modal.saveResponse.appendedTo", { path: file.path }));
 			const leaf = this.app.workspace.getLeaf(false);
 			if (leaf) await leaf.openFile(file);
 		} catch (err) {
 			console.error("OmniChat: failed to append to note", err);
-			new Notice("Couldn't append to the note — see console for details.");
+			new Notice(t("modal.saveResponse.appendError"));
 		}
 	}
 

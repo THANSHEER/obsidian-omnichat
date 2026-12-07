@@ -96,7 +96,7 @@ export default class AIChatPlugin extends Plugin {
 			this.app.workspace.on("file-menu", (menu: Menu, file: TAbstractFile) => {
 				if (!(file instanceof TFile)) return;
 				menu.addItem(item => {
-					item.setTitle("Add to OmniChat context")
+					item.setTitle(t("menu.addToContext"))
 						.setIcon("messages-square")
 						.onClick(() => void this.addFileToContext(file));
 				});
@@ -109,7 +109,7 @@ export default class AIChatPlugin extends Plugin {
 				if (!selection.trim()) return;
 				menu.addItem((item) => {
 					item
-						.setTitle("Send selected text to AI")
+						.setTitle(t("cmd.sendSelectionToAi"))
 						.setIcon("messages-square")
 						.onClick(() => { void this.sendSelectionToAI(selection); });
 				});
@@ -248,7 +248,9 @@ export default class AIChatPlugin extends Plugin {
 		if (leaf?.view instanceof AIChatView) {
 			const nextMode: UIMode = leaf.view.currentMode === "browser" ? "agent" : "browser";
 			leaf.view.setMode(nextMode);
-			new Notice(`Switched to ${nextMode === "browser" ? "Browser AI" : "Agent CLI & API"} mode`);
+			new Notice(t("cmd.notice.switchedMode", {
+				mode: nextMode === "browser" ? t("view.mode.browser") : t("view.mode.agent"),
+			}));
 		}
 	}
 
@@ -273,8 +275,8 @@ export default class AIChatPlugin extends Plugin {
 	}
 
 	async sendSelectionToAI(text: string): Promise<void> {
-		if (!this.settings.sendSelectionEnabled) { new Notice("Send selected text is disabled — enable it in OmniChat settings."); return; }
-		if (!text.trim()) { new Notice("Select some text first."); return; }
+		if (!this.settings.sendSelectionEnabled) { new Notice(t("cmd.notice.sendSelectionDisabled")); return; }
+		if (!text.trim()) { new Notice(t("cmd.notice.selectTextFirst")); return; }
 		await this.activateView();
 		const leaf = this.app.workspace.getLeavesOfType(AI_CHAT_VIEW_TYPE)[0];
 		if (!leaf) return;
@@ -291,14 +293,14 @@ export default class AIChatPlugin extends Plugin {
 
 	async cycleService(): Promise<void> {
 		const enabled = SERVICE_META.filter(m => this.settings[m.enableKey]);
-		if (enabled.length === 0) { new Notice("No AI services enabled — enable one in OmniChat settings."); return; }
+		if (enabled.length === 0) { new Notice(t("cmd.notice.noServicesEnabled")); return; }
 		const current = getServiceKey(this.settings.webAppUrl);
 		const idx     = enabled.findIndex(m => m.key === current);
 		const next    = enabled[(idx + 1) % enabled.length];
 		if (!next) return;
 		await this.setWebAppUrl(next.url);
 		await this.activateView();
-		new Notice(`Switched to ${next.label}`);
+		new Notice(t("cmd.notice.switchedService", { service: next.label }));
 	}
 
 	async setContextItems(items: ContextItem[]): Promise<void> {
@@ -347,7 +349,7 @@ export default class AIChatPlugin extends Plugin {
 
 	async sendSelectionWithTemplate(selection: string, templateText: string): Promise<void> {
 		if (!this.settings.sendSelectionEnabled) {
-			new Notice("Send selected text is disabled — enable it in OmniChat settings.");
+			new Notice(t("cmd.notice.sendSelectionDisabled"));
 			return;
 		}
 		const combined = templateText.trim() ? `${templateText}\n\n${selection}` : selection;
