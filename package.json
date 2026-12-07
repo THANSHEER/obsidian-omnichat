@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-omnichat",
-	"version": "1.8.2",
+	"version": "1.8.3",
 	"description": "Obsidian plugin — OmniChat embeds any AI service (ChatGPT, Claude, Gemini, Grok, DeepSeek and more) in a sidebar and injects vault notes as context.",
 	"main": "main.js",
 	"type": "module",
@@ -23,7 +23,7 @@
 		"@eslint/js": "9.30.1",
 		"@types/node": "^22.19.19",
 		"esbuild": "^0.28.0",
-		"eslint-plugin-obsidianmd": "^0.3.0",
+		"eslint-plugin-obsidianmd": "^0.6.0",
 		"globals": "14.0.0",
 		"jiti": "^2.7.0",
 		"tslib": "^2.8.1",
@@ -37,5 +37,8 @@
 	"allowScripts": {
 		"esbuild@0.28.1": true,
 		"fsevents@2.3.3": true
+	},
+	"overrides": {
+		"minimatch": "^11.0.10"
 	}
 }

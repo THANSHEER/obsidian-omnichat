@@ -1,5 +1,6 @@
 import { App, Modal } from "obsidian";
 import { productFormSiteUrl } from "../feedback/constants";
+import { t } from "../i18n";
 
 /**
  * Feature requests are submitted on the Geekstash website, not inside the
@@ -16,17 +17,17 @@ export class FeatureRequestModal extends Modal {
 		contentEl.empty();
 		contentEl.addClass("oc-feedback-modal");
 
-		contentEl.createEl("h3", { text: "Request a feature" });
+		contentEl.createEl("h3", { text: t("modal.featureRequest.title") });
 		contentEl.createEl("p", {
-			text: "Feature requests open in your browser on the OmniChat feature request page.",
+			text: t("modal.featureRequest.lead"),
 			cls: "oc-feedback-lead",
 		});
 
 		const actions = contentEl.createDiv({ cls: "oc-feedback-actions" });
-		const cancelBtn = actions.createEl("button", { text: "Cancel" });
+		const cancelBtn = actions.createEl("button", { text: t("common.cancel") });
 		cancelBtn.addEventListener("click", () => this.close());
 
-		const openBtn = actions.createEl("button", { text: "Open request form", cls: "mod-cta" });
+		const openBtn = actions.createEl("button", { text: t("modal.featureRequest.openBtn"), cls: "mod-cta" });
 		openBtn.addEventListener("click", () => {
 			window.open(productFormSiteUrl("feature-request"), "_blank");
 			this.close();

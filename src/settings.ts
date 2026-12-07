@@ -214,7 +214,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 	// ── PART 1: COMMON & GENERAL SETTINGS ─────────────────────
 	// ═══════════════════════════════════════════════════════════
 	private renderCommonSection(containerEl: HTMLElement): void {
-		new Setting(containerEl).setName("Interface & modes").setHeading();
+		new Setting(containerEl).setName(t("settings.general.interfaceHeading")).setHeading();
 
 		new Setting(containerEl)
 			.setName(t("settings.general.language"))
@@ -238,8 +238,8 @@ export class AIChatSettingTab extends PluginSettingTab {
 			.setName(t("settings.general.defaultMode"))
 			.setDesc(t("settings.general.defaultModeDesc"))
 			.addDropdown(d => {
-				d.addOption("browser", "Browser AI (web embedding)");
-				d.addOption("agent", "Agent CLI & API (coding GUI)");
+				d.addOption("browser", t("settings.general.modeBrowserOption"));
+				d.addOption("agent", t("settings.general.modeAgentOption"));
 				d.setValue(this.plugin.settings.defaultMode)
 					.onChange(async v => {
 						this.plugin.settings.defaultMode = v as UIMode;
@@ -248,21 +248,21 @@ export class AIChatSettingTab extends PluginSettingTab {
 					});
 			});
 
-		new Setting(containerEl).setName("Split panel").setHeading();
+		new Setting(containerEl).setName(t("settings.general.splitHeading")).setHeading();
 
 		new Setting(containerEl)
 			.setName(t("settings.general.openSplit"))
 			.setDesc(t("settings.general.openSplitDesc"))
 			.addButton(btn =>
-				btn.setButtonText("Open panel").onClick(() => void this.plugin.openSplitPanel()),
+				btn.setButtonText(t("common.open")).onClick(() => void this.plugin.openSplitPanel()),
 			);
 
 		new Setting(containerEl)
-			.setName("Default split panel mode")
-			.setDesc("Mode for the split panel when first opened.")
+			.setName(t("settings.general.splitMode"))
+			.setDesc(t("settings.general.splitModeDesc"))
 			.addDropdown(d => {
-				d.addOption("browser", "Browser AI");
-				d.addOption("agent", "Agent CLI & API GUI");
+				d.addOption("browser", t("settings.general.splitModeBrowser"));
+				d.addOption("agent", t("settings.general.splitModeAgent"));
 				d.setValue(this.plugin.settings.splitPanelMode)
 					.onChange(async v => {
 						this.plugin.settings.splitPanelMode = v as UIMode;
@@ -346,14 +346,14 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		// Prompt Templates
-		new Setting(containerEl).setName("Prompt templates").setHeading();
+		new Setting(containerEl).setName(t("settings.context.templatesHeading")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Add template")
-			.setDesc("Quick prompts with variable tags: {{selection}}, {{title}}, {{path}}, {{tags}}, {{date}}.")
+			.setName(t("settings.context.addTemplate"))
+			.setDesc(t("settings.context.addTemplateDesc"))
 			.addButton(btn =>
-				btn.setButtonText("+ add").setCta().onClick(async () => {
-					this.plugin.settings.promptTemplates.push({ id: Date.now().toString(), label: "New template", text: "" });
+				btn.setButtonText(t("common.add")).setCta().onClick(async () => {
+					this.plugin.settings.promptTemplates.push({ id: Date.now().toString(), label: t("settings.context.newTemplateLabel"), text: "" });
 					await this.plugin.saveSettings();
 					this.renderSettings();
 				}),
@@ -361,14 +361,14 @@ export class AIChatSettingTab extends PluginSettingTab {
 
 		for (const tmpl of this.plugin.settings.promptTemplates) {
 			const titleRow = new Setting(containerEl)
-				.setName(tmpl.label || "Template")
-				.addText(t =>
-					t.setPlaceholder("Title").setValue(tmpl.label)
+				.setName(tmpl.label || t("settings.context.templateFallbackLabel"))
+				.addText(txt =>
+					txt.setPlaceholder(t("settings.context.templateTitleShort")).setValue(tmpl.label)
 						.onChange(async v => { tmpl.label = v; await this.plugin.saveSettings(); }),
 				)
 				.addExtraButton(btn =>
-					btn.setIcon("trash").setTooltip("Delete template").onClick(async () => {
-						this.plugin.settings.promptTemplates = this.plugin.settings.promptTemplates.filter(t => t.id !== tmpl.id);
+					btn.setIcon("trash").setTooltip(t("settings.context.deleteTemplate")).onClick(async () => {
+						this.plugin.settings.promptTemplates = this.plugin.settings.promptTemplates.filter(x => x.id !== tmpl.id);
 						await this.plugin.saveSettings();
 						this.renderSettings();
 					}),
@@ -376,24 +376,24 @@ export class AIChatSettingTab extends PluginSettingTab {
 			titleRow.settingEl.addClass("vc-template-title-row");
 
 			const promptRow = new Setting(containerEl)
-				.addTextArea(t => {
-					t.setPlaceholder("Prompt text…").setValue(tmpl.text)
+				.addTextArea(txt => {
+					txt.setPlaceholder(t("settings.context.templatePromptPlaceholder")).setValue(tmpl.text)
 						.onChange(async v => { tmpl.text = v; await this.plugin.saveSettings(); });
-					t.inputEl.rows = 3;
-					t.inputEl.addClass("vc-template-textarea");
-					return t;
+					txt.inputEl.rows = 3;
+					txt.inputEl.addClass("vc-template-textarea");
+					return txt;
 				});
 			promptRow.settingEl.addClass("vc-template-prompt-row");
 		}
 
 		// Save responses to vault
-		new Setting(containerEl).setName("Vault saving & formatting").setHeading();
+		new Setting(containerEl).setName(t("settings.context.savingHeading")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Save folder")
-			.setDesc("Vault folder where notes created via the save button are stored.")
-			.addText(t =>
-				t.setPlaceholder("AI notes")
+			.setName(t("settings.context.saveFolder"))
+			.setDesc(t("settings.context.saveFolderDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(t("settings.context.saveFolderPlaceholder"))
 					.setValue(this.plugin.settings.saveNoteFolder)
 					.onChange(async v => {
 						this.plugin.settings.saveNoteFolder = v;
@@ -401,10 +401,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 					}),
 			)
 			.addButton(btn =>
-				btn.setButtonText("Open folder").onClick(() => {
+				btn.setButtonText(t("common.open")).onClick(() => {
 					const folderPath = this.plugin.settings.saveNoteFolder.trim() || "AI notes";
 					const abstract = this.app.vault.getAbstractFileByPath(folderPath);
-					if (!abstract) { new Notice(`Folder "${folderPath}" does not exist yet.`); return; }
+					if (!abstract) { new Notice(t("settings.context.folderMissing", { folder: folderPath })); return; }
 					const explorer = this.app.workspace.getLeavesOfType("file-explorer")[0];
 					if (explorer) {
 						void this.app.workspace.revealLeaf(explorer);
@@ -415,10 +415,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Organise saves by date")
-			.setDesc("Save into daily subfolders (e.g. AI notes/2026-09-27/response.md).")
-			.addToggle(t =>
-				t.setValue(this.plugin.settings.useDateSubfolder)
+			.setName(t("settings.context.organiseByDate"))
+			.setDesc(t("settings.context.organiseByDateDesc"))
+			.addToggle(tog =>
+				tog.setValue(this.plugin.settings.useDateSubfolder)
 					.onChange(async v => {
 						this.plugin.settings.useDateSubfolder = v;
 						await this.plugin.saveSettings();
@@ -426,10 +426,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Auto-format AI response")
-			.setDesc("Reconstruct tables and code blocks when saving AI responses to your vault.")
-			.addToggle(t =>
-				t.setValue(this.plugin.settings.formatAIResponse)
+			.setName(t("settings.context.autoFormat"))
+			.setDesc(t("settings.context.autoFormatDesc"))
+			.addToggle(tog =>
+				tog.setValue(this.plugin.settings.formatAIResponse)
 					.onChange(async v => {
 						this.plugin.settings.formatAIResponse = v;
 						await this.plugin.saveSettings();
@@ -437,7 +437,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		// Appearance & Startup
-		new Setting(containerEl).setName("Appearance & startup").setHeading();
+		new Setting(containerEl).setName(t("settings.browser.appearanceHeading")).setHeading();
 
 		new Setting(containerEl)
 			.setName(t("settings.general.theme"))
@@ -498,8 +498,8 @@ export class AIChatSettingTab extends PluginSettingTab {
 			});
 
 		new Setting(containerEl)
-			.setName("Default split panel service")
-			.setDesc("Which web AI opens in the split panel in browser mode.")
+			.setName(t("settings.general.splitService"))
+			.setDesc(t("settings.general.splitServiceDesc"))
 			.addDropdown(d => {
 				for (const m of SERVICE_META) d.addOption(m.key, m.label);
 				d.setValue(getServiceKey(this.plugin.settings.splitPanelUrl) ?? SERVICE_META[0].key)
@@ -513,9 +513,9 @@ export class AIChatSettingTab extends PluginSettingTab {
 		for (const svc of SERVICE_META) {
 			new Setting(containerEl)
 				.setName(svc.label)
-				.setDesc("Show in the browser service selector.")
-				.addToggle(t =>
-					t.setValue(this.plugin.settings[svc.enableKey])
+				.setDesc(t("settings.browser.showInSelector"))
+				.addToggle(tog =>
+					tog.setValue(this.plugin.settings[svc.enableKey])
 						.onChange(async v => {
 							this.plugin.settings[svc.enableKey] = v;
 							await this.plugin.saveSettings();
@@ -525,13 +525,13 @@ export class AIChatSettingTab extends PluginSettingTab {
 		}
 
 		// Custom Services
-		new Setting(containerEl).setName("Custom web services").setHeading();
+		new Setting(containerEl).setName(t("settings.browser.customServices")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Add custom service")
-			.setDesc("Embed any web AI or app URL in the browser portal.")
+			.setName(t("settings.browser.addCustomService"))
+			.setDesc(t("settings.browser.addCustomServiceDesc"))
 			.addButton(btn =>
-				btn.setButtonText("+ add").setCta().onClick(async () => {
+				btn.setButtonText(t("common.add")).setCta().onClick(async () => {
 					this.plugin.settings.customServices.push({ id: Date.now().toString(), label: "My AI tool", url: "https://" });
 					await this.plugin.saveSettings();
 					this.plugin.rerenderOpenViews();
@@ -541,24 +541,24 @@ export class AIChatSettingTab extends PluginSettingTab {
 
 		for (const svc of this.plugin.settings.customServices) {
 			const row = new Setting(containerEl)
-				.addText(t =>
-					t.setPlaceholder("Label").setValue(svc.label)
+				.addText(txt =>
+					txt.setPlaceholder(t("settings.browser.labelPlaceholder")).setValue(svc.label)
 						.onChange(async v => { svc.label = v; await this.plugin.saveSettings(); this.plugin.rerenderOpenViews(); }),
 				)
-				.addText(t => {
-					t.setPlaceholder("URL").setValue(svc.url)
+				.addText(txt => {
+					txt.setPlaceholder(t("settings.browser.urlPlaceholder")).setValue(svc.url)
 						.onChange(async v => {
 							const normalized = normalizeUrl(v);
 							svc.url = normalized;
 							await this.plugin.saveSettings();
 							this.plugin.rerenderOpenViews();
 						});
-					t.inputEl.addClass("vc-custom-svc-url");
-					return t;
+					txt.inputEl.addClass("vc-custom-svc-url");
+					return txt;
 				})
 				.addButton(btn => {
 					btn.buttonEl.addClass("mod-warning");
-					btn.setIcon("trash").setTooltip("Remove").onClick(async () => {
+					btn.setIcon("trash").setTooltip(t("common.remove")).onClick(async () => {
 						this.plugin.settings.customServices = this.plugin.settings.customServices.filter(s => s.id !== svc.id);
 						await this.plugin.saveSettings();
 						this.plugin.rerenderOpenViews();
@@ -569,13 +569,13 @@ export class AIChatSettingTab extends PluginSettingTab {
 		}
 
 		// Browser Emulation & Session
-		new Setting(containerEl).setName("Browser emulation & session").setHeading();
+		new Setting(containerEl).setName(t("settings.browser.emulationHeading")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Auto-refresh (minutes)")
-			.setDesc("Silently reload after this many idle minutes. 0 = off.")
-			.addText(t =>
-				t.setPlaceholder(String(DEFAULT_SETTINGS.autoRefreshMinutes))
+			.setName(t("settings.general.autoRefresh"))
+			.setDesc(t("settings.general.autoRefreshDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(String(DEFAULT_SETTINGS.autoRefreshMinutes))
 					.setValue(String(this.plugin.settings.autoRefreshMinutes))
 					.onChange(async v => {
 						const n = parseInt(v, 10);
@@ -588,10 +588,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Custom user-agent")
-			.setDesc("Overrides the browser user-agent string. Leave blank for Chrome desktop emulation.")
-			.addText(t => {
-				t.setPlaceholder(getCleanUserAgent())
+			.setName(t("settings.browser.userAgent"))
+			.setDesc(t("settings.browser.userAgentDesc"))
+			.addText(txt => {
+				txt.setPlaceholder(getCleanUserAgent())
 					.setValue(this.plugin.settings.customUserAgent)
 					.onChange(async v => {
 						this.plugin.settings.customUserAgent = v.trim();
@@ -599,33 +599,33 @@ export class AIChatSettingTab extends PluginSettingTab {
 						this.plugin.reconfigureBrowserSession();
 						this.plugin.rerenderOpenViews();
 					});
-				t.inputEl.addClass("vc-custom-ua-input");
-				return t;
+				txt.inputEl.addClass("vc-custom-ua-input");
+				return txt;
 			})
 			.addButton(btn => {
-				btn.setButtonText("Reset to Chrome").onClick(async () => {
+				btn.setButtonText(t("settings.browser.resetChrome")).onClick(async () => {
 					this.plugin.settings.customUserAgent = "";
 					await this.plugin.saveSettings();
 					this.plugin.reconfigureBrowserSession();
 					this.plugin.rerenderOpenViews();
 					this.renderSettings();
-					new Notice("User-agent reset to default Chrome.");
+					new Notice(t("settings.browser.userAgentResetNotice"));
 				});
 			});
 
 		new Setting(containerEl)
-			.setName("Clear AI browser data")
-			.setDesc("Clears cookies, cache, and session storage for embedded AI web sessions.")
+			.setName(t("settings.browser.clearData"))
+			.setDesc(t("settings.browser.clearDataDesc"))
 			.addButton(btn => {
-				btn.setButtonText("Clear cache & cookies");
+				btn.setButtonText(t("settings.browser.clearDataBtn"));
 				btn.buttonEl.addClass("mod-warning");
 				btn.onClick(async () => {
 					const cleared = await this.plugin.clearBrowserSession();
 					if (cleared) {
-						new Notice("AI browser cache & cookies cleared.");
+						new Notice(t("settings.browser.clearDataNotice"));
 						this.plugin.rerenderOpenViews();
 					} else {
-						new Notice("Could not clear browser session in this environment.");
+						new Notice(t("settings.browser.clearDataUnavailable"));
 					}
 				});
 			});
@@ -635,11 +635,11 @@ export class AIChatSettingTab extends PluginSettingTab {
 	// ── PART 3: DEDICATED AGENT CLI & API SETTINGS ────────────
 	// ═══════════════════════════════════════════════════════════
 	private renderAgentSection(containerEl: HTMLElement): void {
-		new Setting(containerEl).setName("Active agent engine").setHeading();
+		new Setting(containerEl).setName(t("settings.agent.activeEngineHeading")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Default agent engine")
-			.setDesc("Which CLI or API engine powers the native agent studio.")
+			.setName(t("settings.agent.defaultEngine"))
+			.setDesc(t("settings.agent.defaultEngineDesc"))
 			.addDropdown(d => {
 				for (const eng of AGENT_ENGINES) {
 					d.addOption(eng.key, `${eng.label} (${eng.badge})`);
@@ -653,14 +653,14 @@ export class AIChatSettingTab extends PluginSettingTab {
 			});
 
 		// CLI Configurations
-		new Setting(containerEl).setName("CLI engine configuration").setHeading();
+		new Setting(containerEl).setName(t("settings.agent.cliHeading")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Auto-detect CLI paths")
-			.setDesc("Automatically scan your system for Claude Code, Antigravity, and Codex CLI executables.")
+			.setName(t("settings.agent.autoDetectCli"))
+			.setDesc(t("settings.agent.autoDetectCliDesc"))
 			.addButton(btn =>
-				btn.setButtonText("Scan & auto-detect").setCta().onClick(async () => {
-					btn.setButtonText("Scanning…");
+				btn.setButtonText(t("settings.agent.scanBtn")).setCta().onClick(async () => {
+					btn.setButtonText(t("settings.agent.scanBtn"));
 					btn.setDisabled(true);
 
 					const claudeRes = await detectCli("claude", this.plugin.settings.claudeCliPath);
@@ -678,21 +678,25 @@ export class AIChatSettingTab extends PluginSettingTab {
 					}
 
 					await this.plugin.saveSettings();
-					btn.setButtonText("Scan & auto-detect");
+					btn.setButtonText(t("settings.agent.scanBtn"));
 					btn.setDisabled(false);
 					this.renderSettings();
 
 					new Notice(
-						`Scan complete: Claude (${claudeRes.found ? "Found" : "Missing"}), Antigravity (${agyRes.found ? "Found" : "Missing"}), Codex (${codexRes.found ? "Found" : "Missing"})`,
+						t("settings.agent.scanComplete", {
+							claude: claudeRes.found ? t("common.found") : t("common.missing"),
+							agy: agyRes.found ? t("common.found") : t("common.missing"),
+							codex: codexRes.found ? t("common.found") : t("common.missing"),
+						}),
 					);
 				}),
 			);
 
 		new Setting(containerEl)
-			.setName("Claude Code CLI path")
-			.setDesc("Path to Claude binary. Leave blank to auto-detect from path.")
-			.addText(t =>
-				t.setPlaceholder(findExecutable("claude") || "claude")
+			.setName(t("settings.agent.claudePath"))
+			.setDesc(t("settings.agent.claudePathDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(findExecutable("claude") || "claude")
 					.setValue(this.plugin.settings.claudeCliPath)
 					.onChange(async v => {
 						this.plugin.settings.claudeCliPath = v.trim();
@@ -701,10 +705,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Antigravity CLI path")
-			.setDesc("Path to agy binary. Leave blank to auto-detect from path.")
-			.addText(t =>
-				t.setPlaceholder(findExecutable("agy") || "agy")
+			.setName(t("settings.agent.agyPath"))
+			.setDesc(t("settings.agent.agyPathDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(findExecutable("agy") || "agy")
 					.setValue(this.plugin.settings.antigravityCliPath)
 					.onChange(async v => {
 						this.plugin.settings.antigravityCliPath = v.trim();
@@ -713,10 +717,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("OpenAI Codex CLI path")
-			.setDesc("Path to Codex or opencode executable.")
-			.addText(t =>
-				t.setPlaceholder("Codex")
+			.setName(t("settings.agent.codexPath"))
+			.setDesc(t("settings.agent.codexPathDesc"))
+			.addText(txt =>
+				txt.setPlaceholder("Codex")
 					.setValue(this.plugin.settings.codexCliPath)
 					.onChange(async v => {
 						this.plugin.settings.codexCliPath = v.trim();
@@ -725,10 +729,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Custom CLI command")
-			.setDesc("Command string used when the custom agent CLI engine is selected.")
-			.addText(t =>
-				t.setPlaceholder("Enter command…")
+			.setName(t("settings.agent.customCmd"))
+			.setDesc(t("settings.agent.customCmdDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(t("settings.agent.customCmdPlaceholder"))
 					.setValue(this.plugin.settings.customCliCommand)
 					.onChange(async v => {
 						this.plugin.settings.customCliCommand = v.trim();
@@ -737,10 +741,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Use vault as working directory")
-			.setDesc("Run the CLI in the root of your Obsidian vault so agents can read and write notes directly.")
-			.addToggle(t =>
-				t.setValue(this.plugin.settings.useVaultAsCliCwd)
+			.setName(t("settings.agent.useVaultCwd"))
+			.setDesc(t("settings.agent.useVaultCwdDesc"))
+			.addToggle(tog =>
+				tog.setValue(this.plugin.settings.useVaultAsCliCwd)
 					.onChange(async v => {
 						this.plugin.settings.useVaultAsCliCwd = v;
 						await this.plugin.saveSettings();
@@ -751,10 +755,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 
 		if (!this.plugin.settings.useVaultAsCliCwd) {
 			new Setting(containerEl)
-				.setName("Custom working directory")
-				.setDesc("Absolute path to the working directory for CLI executions.")
-				.addText(t =>
-					t.setPlaceholder("Enter directory path…")
+				.setName(t("settings.agent.customCwd"))
+				.setDesc(t("settings.agent.customCwdDesc"))
+				.addText(txt =>
+					txt.setPlaceholder(t("settings.agent.customCwdPlaceholder"))
 						.setValue(this.plugin.settings.cliWorkingDirectory)
 						.onChange(async v => {
 							this.plugin.settings.cliWorkingDirectory = v.trim();
@@ -765,10 +769,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 		}
 
 		new Setting(containerEl)
-			.setName("Auto-approve tool permissions")
-			.setDesc("Pass --dangerously-skip-permissions to CLI agents for autonomous tool execution.")
-			.addToggle(t =>
-				t.setValue(this.plugin.settings.dangerouslySkipPermissions)
+			.setName(t("settings.agent.skipPermissions"))
+			.setDesc(t("settings.agent.skipPermissionsDesc"))
+			.addToggle(tog =>
+				tog.setValue(this.plugin.settings.dangerouslySkipPermissions)
 					.onChange(async v => {
 						this.plugin.settings.dangerouslySkipPermissions = v;
 						await this.plugin.saveSettings();
@@ -777,10 +781,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Custom CLI arguments")
-			.setDesc("Extra arguments passed to the CLI process.")
-			.addText(t =>
-				t.setPlaceholder("Enter arguments…")
+			.setName(t("settings.agent.customArgs"))
+			.setDesc(t("settings.agent.customArgsDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(t("settings.agent.customArgsPlaceholder"))
 					.setValue(this.plugin.settings.cliCustomArgs)
 					.onChange(async v => {
 						this.plugin.settings.cliCustomArgs = v.trim();
@@ -789,10 +793,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("CLI environment variables")
-			.setDesc("Additional environment variables injected into the process (one key=value per line).")
-			.addTextArea(t =>
-				t.setPlaceholder("Enter key=value pairs (one per line)…")
+			.setName(t("settings.agent.envVars"))
+			.setDesc(t("settings.agent.envVarsDesc"))
+			.addTextArea(txt =>
+				txt.setPlaceholder(t("settings.agent.envVarsPlaceholder"))
 					.setValue(this.plugin.settings.cliEnvironmentVariables)
 					.onChange(async v => {
 						this.plugin.settings.cliEnvironmentVariables = v;
@@ -801,27 +805,27 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		// Direct API Providers
-		new Setting(containerEl).setName("Direct API providers").setHeading();
+		new Setting(containerEl).setName(t("settings.agent.directApiHeading")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Anthropic API key")
-			.setDesc("API key for direct streaming with Claude 3.7 / 3.5 Sonnet.")
-			.addText(t => {
-				t.setPlaceholder("Enter API key…")
+			.setName(t("settings.agent.anthropicKey"))
+			.setDesc(t("settings.agent.anthropicKeyDesc"))
+			.addText(txt => {
+				txt.setPlaceholder(t("settings.agent.apiKeyPlaceholder"))
 					.setValue(this.plugin.settings.anthropicApiKey)
 					.onChange(async v => {
 						this.plugin.settings.anthropicApiKey = v.trim();
 						await this.plugin.saveSettings();
 					});
-				t.inputEl.type = "password";
-				return t;
+				txt.inputEl.type = "password";
+				return txt;
 			});
 
 		new Setting(containerEl)
-			.setName("Anthropic model")
-			.setDesc("Model identifier for Anthropic API.")
-			.addText(t =>
-				t.setPlaceholder("Enter model name…")
+			.setName(t("settings.agent.anthropicModel"))
+			.setDesc(t("settings.agent.anthropicModelDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(t("settings.agent.modelPlaceholder"))
 					.setValue(this.plugin.settings.anthropicModel)
 					.onChange(async v => {
 						this.plugin.settings.anthropicModel = v.trim() || "claude-3-7-sonnet-latest";
@@ -830,24 +834,24 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("OpenAI API key")
-			.setDesc("API key for OpenAI GPT-4o, Codex or compatible endpoint.")
-			.addText(t => {
-				t.setPlaceholder("Enter API key…")
+			.setName(t("settings.agent.openaiKey"))
+			.setDesc(t("settings.agent.openaiKeyDesc"))
+			.addText(txt => {
+				txt.setPlaceholder(t("settings.agent.apiKeyPlaceholder"))
 					.setValue(this.plugin.settings.openaiApiKey)
 					.onChange(async v => {
 						this.plugin.settings.openaiApiKey = v.trim();
 						await this.plugin.saveSettings();
 					});
-				t.inputEl.type = "password";
-				return t;
+				txt.inputEl.type = "password";
+				return txt;
 			});
 
 		new Setting(containerEl)
-			.setName("OpenAI base URL")
-			.setDesc("Base URL for OpenAI or compatible endpoints (e.g. DeepSeek, Groq, LM Studio).")
-			.addText(t =>
-				t.setPlaceholder("Enter base URL…")
+			.setName(t("settings.agent.openaiBaseUrl"))
+			.setDesc(t("settings.agent.openaiBaseUrlDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(t("settings.agent.baseUrlPlaceholder"))
 					.setValue(this.plugin.settings.openaiBaseUrl)
 					.onChange(async v => {
 						this.plugin.settings.openaiBaseUrl = v.trim() || "https://api.openai.com/v1";
@@ -856,10 +860,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("OpenAI model")
-			.setDesc("Model identifier for OpenAI API.")
-			.addText(t =>
-				t.setPlaceholder("Enter model name…")
+			.setName(t("settings.agent.openaiModel"))
+			.setDesc(t("settings.agent.openaiModelDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(t("settings.agent.modelPlaceholder"))
 					.setValue(this.plugin.settings.openaiModel)
 					.onChange(async v => {
 						this.plugin.settings.openaiModel = v.trim() || "gpt-4o";
@@ -868,10 +872,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Ollama API URL")
-			.setDesc("Base URL for your local or remote Ollama instance (default: http://127.0.0.1:11434).")
-			.addText(t =>
-				t.setPlaceholder("Enter Ollama URL…")
+			.setName(t("settings.agent.ollamaUrl"))
+			.setDesc(t("settings.agent.ollamaUrlDesc"))
+			.addText(txt =>
+				txt.setPlaceholder(t("settings.agent.ollamaUrlPlaceholder"))
 					.setValue(this.plugin.settings.ollamaApiUrl)
 					.onChange(async v => {
 						this.plugin.settings.ollamaApiUrl = v.trim() || "http://127.0.0.1:11434";
@@ -881,13 +885,13 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		// Agent GUI Experience
-		new Setting(containerEl).setName("Agent GUI display & experience").setHeading();
+		new Setting(containerEl).setName(t("settings.agent.displayHeading")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Show reasoning & thoughts")
-			.setDesc("Display collapsible reasoning thought blocks from thinking models and CLI agents.")
-			.addToggle(t =>
-				t.setValue(this.plugin.settings.showThoughts)
+			.setName(t("settings.agent.showThoughts"))
+			.setDesc(t("settings.agent.showThoughtsDesc"))
+			.addToggle(tog =>
+				tog.setValue(this.plugin.settings.showThoughts)
 					.onChange(async v => {
 						this.plugin.settings.showThoughts = v;
 						await this.plugin.saveSettings();
@@ -895,10 +899,10 @@ export class AIChatSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Auto-scroll chat")
-			.setDesc("Automatically scroll down as new tokens and responses stream in.")
-			.addToggle(t =>
-				t.setValue(this.plugin.settings.autoScrollChat)
+			.setName(t("settings.agent.autoScroll"))
+			.setDesc(t("settings.agent.autoScrollDesc"))
+			.addToggle(tog =>
+				tog.setValue(this.plugin.settings.autoScrollChat)
 					.onChange(async v => {
 						this.plugin.settings.autoScrollChat = v;
 						await this.plugin.saveSettings();
@@ -910,17 +914,17 @@ export class AIChatSettingTab extends PluginSettingTab {
 	// ── PART 4: DIAGNOSTICS & HELP ────────────────────────────
 	// ═══════════════════════════════════════════════════════════
 	private renderDiagnosticsSection(containerEl: HTMLElement): void {
-		new Setting(containerEl).setName("System & CLI health check").setHeading();
+		new Setting(containerEl).setName(t("settings.agent.healthHeading")).setHeading();
 
 		new Setting(containerEl)
-			.setName("Run diagnostics")
-			.setDesc("Verify Node.js runtime, CLI installations, paths, and environment.")
+			.setName(t("settings.agent.runDiagnostics"))
+			.setDesc(t("settings.agent.runDiagnosticsDesc"))
 			.addButton(btn =>
-				btn.setButtonText("Run diagnostics").setCta().onClick(async () => {
-					btn.setButtonText("Testing…");
+				btn.setButtonText(t("settings.agent.runDiagnostics")).setCta().onClick(async () => {
+					btn.setButtonText(t("settings.agent.runDiagnostics"));
 					btn.setDisabled(true);
 					await this.executeDiagnostics();
-					btn.setButtonText("Re-run diagnostics");
+					btn.setButtonText(t("settings.agent.runDiagnostics"));
 					btn.setDisabled(false);
 				}),
 			);
@@ -929,7 +933,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 		void this.executeDiagnostics();
 
 		// Support Banner
-		new Setting(containerEl).setName("Support & community").setHeading();
+		new Setting(containerEl).setName(t("settings.support.heading")).setHeading();
 		this.renderSupportBanner(containerEl);
 
 		// Other plugins from creator
@@ -942,7 +946,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 
 		const card = this.diagnosticsReport.createDiv({ cls: "oc-diag-card" });
 		const title = card.createDiv({ cls: "oc-diag-header" });
-		title.createDiv({ cls: "oc-diag-title", text: "OmniChat environment diagnostics" });
+		title.createDiv({ cls: "oc-diag-title", text: t("settings.agent.diagTitle") });
 
 		const list = card.createEl("ul", { cls: "oc-diag-list" });
 
@@ -950,31 +954,57 @@ export class AIChatSettingTab extends PluginSettingTab {
 		const nodeAvail = isDesktopNodeAvailable();
 		const nodeItem = list.createEl("li");
 		nodeItem.createSpan({ cls: `oc-diag-badge ${nodeAvail ? "is-ok" : "is-error"}`, text: nodeAvail ? "PASS" : "FAIL" });
-		nodeItem.createSpan({ text: ` Desktop Node environment: ${nodeAvail ? "Available (Electron)" : "Not available (Mobile or Sandbox)"}` });
+		nodeItem.createSpan({
+			text: t("settings.agent.diagNode", {
+				status: nodeAvail ? t("settings.agent.diagNodeAvailable") : t("settings.agent.diagNodeUnavailable"),
+			}),
+		});
 
 		// Vault root
 		const vaultPath = getCliWorkingDirectory(this.app, this.plugin.settings);
 		const vaultItem = list.createEl("li");
-		vaultItem.createSpan({ cls: "oc-diag-badge is-ok", text: "INFO" });
-		vaultItem.createSpan({ text: ` Vault root working directory: ${vaultPath || "In-memory adapter"}` });
+		vaultItem.createSpan({ cls: "oc-diag-badge is-ok", text: t("settings.agent.diagInfoBadge") });
+		vaultItem.createSpan({
+			text: t("settings.agent.diagVault", {
+				path: vaultPath || t("settings.agent.diagVaultFallback"),
+			}),
+		});
 
 		// Claude CLI
 		const claudeRes = await detectCli("claude", this.plugin.settings.claudeCliPath);
 		const claudeItem = list.createEl("li");
 		claudeItem.createSpan({ cls: `oc-diag-badge ${claudeRes.found ? "is-ok" : "is-warning"}`, text: claudeRes.found ? "PASS" : "MISSING" });
-		claudeItem.createSpan({ text: ` Claude Code CLI: ${claudeRes.found ? `Found at ${claudeRes.path} (${claudeRes.version ?? ""})` : claudeRes.error ?? "Not found"}` });
+		claudeItem.createSpan({
+			text: t("settings.agent.diagClaude", {
+				status: claudeRes.found
+					? t("settings.agent.diagFoundAt", { path: claudeRes.path, version: claudeRes.version ?? "" })
+					: claudeRes.error ?? t("common.notFound"),
+			}),
+		});
 
 		// Antigravity CLI
 		const agyRes = await detectCli("agy", this.plugin.settings.antigravityCliPath);
 		const agyItem = list.createEl("li");
 		agyItem.createSpan({ cls: `oc-diag-badge ${agyRes.found ? "is-ok" : "is-warning"}`, text: agyRes.found ? "PASS" : "MISSING" });
-		agyItem.createSpan({ text: ` Antigravity CLI: ${agyRes.found ? `Found at ${agyRes.path} (${agyRes.version ?? ""})` : agyRes.error ?? "Not found"}` });
+		agyItem.createSpan({
+			text: t("settings.agent.diagAgy", {
+				status: agyRes.found
+					? t("settings.agent.diagFoundAt", { path: agyRes.path, version: agyRes.version ?? "" })
+					: agyRes.error ?? t("common.notFound"),
+			}),
+		});
 
 		// Codex CLI
 		const codexRes = await detectCli("codex", this.plugin.settings.codexCliPath);
 		const codexItem = list.createEl("li");
 		codexItem.createSpan({ cls: `oc-diag-badge ${codexRes.found ? "is-ok" : "is-muted"}`, text: codexRes.found ? "PASS" : "OPTIONAL" });
-		codexItem.createSpan({ text: ` OpenAI Codex CLI: ${codexRes.found ? `Found at ${codexRes.path} (${codexRes.version ?? ""})` : "Optional — not found"}` });
+		codexItem.createSpan({
+			text: t("settings.agent.diagCodex", {
+				status: codexRes.found
+					? t("settings.agent.diagFoundAt", { path: codexRes.path, version: codexRes.version ?? "" })
+					: t("settings.agent.diagOptionalMissing"),
+			}),
+		});
 	}
 
 	private renderSupportBanner(containerEl: HTMLElement): void {
@@ -1005,7 +1035,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 				attr: { target: "_blank", rel: "noopener noreferrer", "aria-label": "Support on Ko-fi" },
 			});
 			kofiBtn.appendChild(sanitizeHTMLToDom(KOFI_SVG));
-			kofiBtn.createSpan({ text: "Support the project" });
+			kofiBtn.createSpan({ text: t("settings.support.kofi") });
 			kofiBtn.addEventListener("click", (e) => {
 				e.preventDefault();
 				window.open(kofiUrl, "_blank");
@@ -1019,7 +1049,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 				attr: { target: "_blank", rel: "noopener noreferrer", "aria-label": "Sponsor on GitHub" },
 			});
 			ghBtn.appendChild(sanitizeHTMLToDom(GITHUB_SVG));
-			ghBtn.createSpan({ text: "GitHub Sponsors" });
+			ghBtn.createSpan({ text: t("settings.support.githubSponsors") });
 			ghBtn.addEventListener("click", (e) => {
 				e.preventDefault();
 				window.open(githubUrl, "_blank");
@@ -1031,7 +1061,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 		const linksEl = bannerEl.createDiv({ cls: "oc-support-banner-links" });
 
 		const feedbackLink = linksEl.createEl("a", {
-			text: "Give feedback",
+			text: t("modal.whatsNew.giveFeedback"),
 			cls: "oc-support-text-link",
 			attr: { role: "button" },
 		});
@@ -1043,7 +1073,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 		linksEl.createSpan({ cls: "oc-support-link-sep", text: "·" });
 
 		const featureLink = linksEl.createEl("a", {
-			text: "Request a feature",
+			text: t("modal.whatsNew.requestFeature"),
 			cls: "oc-support-text-link",
 			attr: { role: "button" },
 		});
@@ -1055,7 +1085,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 		linksEl.createSpan({ cls: "oc-support-link-sep", text: "·" });
 
 		const issuesLink = linksEl.createEl("a", {
-			text: "GitHub issues",
+			text: t("modal.whatsNew.githubIssues"),
 			cls: "oc-support-text-link",
 			attr: { role: "button" },
 		});
@@ -1067,7 +1097,7 @@ export class AIChatSettingTab extends PluginSettingTab {
 		linksEl.createSpan({ cls: "oc-support-link-sep", text: "·" });
 
 		const releaseNotesLink = linksEl.createEl("a", {
-			text: "Release notes",
+			text: t("settings.support.releaseNotes"),
 			cls: "oc-support-text-link",
 			attr: { role: "button" },
 		});

@@ -2,6 +2,30 @@
 
 All notable changes to OmniChat are documented in this file.
 
+## [1.8.3] - 2026-12-07
+
+### v1.8.3 - Complete Simplified Chinese Localization & Security/Lint Updates
+
+Completes Simplified Chinese (`zh-CN`) localization across all remaining modals, commands, menus, views, and settings (Issue #34), and resolves all `npm audit` dependency vulnerabilities.
+
+### Localization
+
+- **Complete Simplified Chinese (`zh-CN`) Coverage ([#34](https://github.com/THANSHEER/obsidian-omnichat/issues/34))**:
+  - Expanded `src/i18n/locales/en.ts` and `src/i18n/locales/zh-CN.ts` with all previously unlocalized UI strings (269+ strings from the Issue #34 community translation update plus Agent/CLI/diagnostic entries).
+  - Wired `t(...)` across all 12 modals (`WelcomeModal`, `UpdateNotesModal`, `SaveDestinationModal`, `OAuthLoginModal`, `ContextSearchModal`, `FilePickerModal`, `FolderPickerModal`, `FeedbackModal`, `FeatureRequestModal`, `UninstallFeedbackModal`, `GitHubIssueModal`, `siblingPlugins`), command palette & context menus (`src/commands/index.ts`, `src/main.ts`), views (`AIChatView`, `AgentChatUI`, `OllamaChatUI`), and `settings.ts`.
+  - Replaced per-call `RegExp` construction in `t()` with `String.prototype.replaceAll` and added `"zh-hans-cn"` locale alias support.
+  - Upgraded `src/__tests__/i18n.test.ts` to enforce 100% key and `{placeholder}` parity across all registered locales.
+
+### Fixes & Maintenance
+
+- **Security & Dependencies**:
+  - Upgraded `eslint-plugin-obsidianmd` to `0.6.0` and added a `minimatch` (`^11.0.10`) override in `package.json`, bringing `npm audit` to 0 vulnerabilities.
+- **Lint & Code Quality**:
+  - Updated `eslint.config.mts` to use `defineConfig` from `eslint/config` and include `eslint.config.mts` in `allowDefaultProject`.
+  - Updated `getCleanUserAgent` and `getFirefoxUserAgent` in `src/utils.ts` to rely on Obsidian's `Platform` API (`obsidianmd/platform`).
+  - Replaced static `setCssProps({ height: "auto" })` in `src/views/AgentChatUI.ts` with `style.removeProperty("height")` (`obsidianmd/no-static-styles-assignment`).
+  - Updated `CLAUDE.md` module layout and command documentation.
+
 ## [1.8.2] - 2026-11-25
 
 ### v1.8.2 - Obsidian Review Compliance & Release Asset Cleanup

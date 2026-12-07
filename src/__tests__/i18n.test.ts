@@ -11,6 +11,7 @@ describe("i18n localization", () => {
 		expect(normalizeLocale("zh-cn")).toBe("zh-CN");
 		expect(normalizeLocale("zh_CN")).toBe("zh-CN");
 		expect(normalizeLocale("zh-Hans")).toBe("zh-CN");
+		expect(normalizeLocale("zh-Hans-CN")).toBe("zh-CN");
 		expect(normalizeLocale("fr-FR")).toBe("en");
 	});
 
@@ -26,13 +27,30 @@ describe("i18n localization", () => {
 		expect(t("view.loading", { service: "Claude" })).toBe("Loading Claude…");
 	});
 
-	it("registers every supported locale and keeps zh-CN keys valid", () => {
+	it("registers every supported locale and enforces full key and placeholder parity", () => {
+		const enKeys = Object.keys(en) as Array<keyof typeof en>;
+		const enKeySet = new Set<string>(enKeys);
+
 		for (const loc of SUPPORTED_LOCALES) {
-			expect(LOCALES[loc.code]).toBeDefined();
+			const dict = LOCALES[loc.code];
+			expect(dict).toBeDefined();
+			if (!dict) continue;
+
+			// Every key in the locale must exist in en
+			for (const key of Object.keys(dict)) {
+				expect(enKeySet.has(key)).toBe(true);
+			}
+
+			// Every key in en must be present, non-empty, and preserve placeholders
+			for (const key of enKeys) {
+				const translated = dict[key];
+				expect(translated, `Missing translation for "${key}" in ${loc.code}`).toBeTruthy();
+				const expectedVars = [...en[key].matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1]);
+				for (const v of expectedVars) {
+					expect(translated, `Missing {${v}} placeholder for "${key}" in ${loc.code}`).toContain(`{${v}}`);
+				}
+			}
 		}
-		const enKeys = new Set(Object.keys(en));
-		for (const key of Object.keys(zhCN)) {
-			expect(enKeys.has(key)).toBe(true);
-		}
+		expect(Object.keys(zhCN).length).toBe(enKeys.length);
 	});
 });

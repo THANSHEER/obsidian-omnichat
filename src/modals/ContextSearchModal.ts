@@ -1,4 +1,5 @@
 import { App, SuggestModal, TFile } from "obsidian";
+import { t } from "../i18n";
 
 interface SearchResult {
 	file: TFile;
@@ -21,7 +22,7 @@ export class ContextSearchModal extends SuggestModal<SearchResult> {
 	constructor(app: App, onSelect: (file: TFile) => void) {
 		super(app);
 		this.onSelect = onSelect;
-		this.setPlaceholder("Search notes by name or content…");
+		this.setPlaceholder(t("modal.search.notesPlaceholder"));
 		// Build the name index only — file content is loaded lazily on first content search.
 		// Vault enumeration is intentional: the user explicitly opens this modal
 		// to search their own notes by name or content and pick one for context.

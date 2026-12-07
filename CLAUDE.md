@@ -25,6 +25,8 @@ npm run build      # Type-check then produce production bundle
 npm run lint       # ESLint
 npm run test       # Vitest unit tests (single run)
 npm run test:watch # Vitest in watch mode
+npm run validate   # Automated Obsidian release compliance checks
+npm run check      # Full check: lint + typecheck + test + build + validate
 npm run version    # Bump manifest.json and versions.json from package.json
 ```
 
@@ -42,20 +44,34 @@ src/
                        SERVICE_URLS, ServiceKey, and ServiceEnableKey are derived from it
   utils.ts             URL normalization, service detection (getServiceKey), context building, frontmatter stripping
   commands/index.ts    registerCommands() only — keep handlers thin, delegate to main.ts methods
+  i18n/
+    index.ts           Locale registry, normalizeLocale(), setLocale(), t() helper
+    locales/en.ts      English source dictionary (LocaleKey / LocaleDict)
+    locales/zh-CN.ts   Simplified Chinese (简体中文) dictionary
   feedback/
     constants.ts       Geekstash Forms site URLs (productFormSiteUrl) — hosted forms, opened in the browser
     github.ts          Fetch/format GitHub release notes for the update-notes modal
+  services/
+    AgentCliService.ts CLI executable detection and process spawning
+    AgentApiService.ts Direct Anthropic / OpenAI / Ollama streaming clients
+    ChatHistoryService.ts Persistent session history for Agent mode
+    VaultQueryService.ts Vault search for Ask Vault grounding
+    WebviewThemeService.ts Obsidian theme token sync for embedded webviews
   views/
     AIChatView.ts      ItemView owning the webview, toolbar, service selector, context list,
                        prompt templates, split-panel behavior, and save actions
+    AgentChatUI.ts     Unified native Agent / CLI / API chat UI
     OllamaChatUI.ts    Native chat UI for the local Ollama service (not webview-based)
   modals/
     ContextSearchModal.ts    Search notes by name or content (add to context)
     FilePickerModal.ts       Fuzzy note picker (used by SaveDestinationModal's "append to existing")
     FolderPickerModal.ts     Folder picker (add a folder to context)
     SaveDestinationModal.ts  Save AI output as a new note or append to an existing one
+    OAuthLoginModal.ts       Embedded OAuth sign-in modal for web AI services
     WelcomeModal.ts          First-run onboarding tour (shown once, lastSeenVersion empty on first install)
     UpdateNotesModal.ts      Changelog modal shown after a version bump (uses feedback/github.ts)
+    GitHubIssueModal.ts      Choose bug report or feature request on GitHub
+    siblingPlugins.ts        Creator's sibling plugins showcase
     FeedbackModal.ts         Opens the hosted feedback form in the browser
     FeatureRequestModal.ts   Opens the hosted feature-request form in the browser
     UninstallFeedbackModal.ts  Opens the hosted uninstall survey in the browser

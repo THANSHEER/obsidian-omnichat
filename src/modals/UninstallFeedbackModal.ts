@@ -1,5 +1,6 @@
 import { App, Modal } from "obsidian";
 import { productFormSiteUrl } from "../feedback/constants";
+import { t } from "../i18n";
 
 /**
  * Uninstall notice. Shown when the user uninstalls OmniChat
@@ -21,13 +22,13 @@ export class UninstallFeedbackModal extends Modal {
 		contentEl.addClass("oc-feedback-modal");
 		contentEl.addClass("oc-uninstall-modal");
 
-		contentEl.createEl("h2", { text: "Leaving OmniChat?" });
+		contentEl.createEl("h2", { text: t("modal.uninstall.title") });
 
 		const lead = contentEl.createEl("p", { cls: "oc-feedback-lead oc-uninstall-lead" });
-		lead.appendText("Sorry to see you go. If you have a moment, please ");
+		lead.appendText(t("modal.uninstall.leadPrefix"));
 
 		const link = lead.createEl("a", {
-			text: "Share your feedback",
+			text: t("modal.uninstall.link"),
 			href: productFormSiteUrl("uninstall"),
 			cls: "oc-uninstall-feedback-link",
 		});
@@ -38,10 +39,10 @@ export class UninstallFeedbackModal extends Modal {
 			window.open(productFormSiteUrl("uninstall"), "_blank");
 		});
 
-		lead.appendText(" — it helps us improve. You can skip this.");
+		lead.appendText(t("modal.uninstall.leadSuffix"));
 
 		const actions = contentEl.createDiv({ cls: "oc-feedback-actions" });
-		const skipBtn = actions.createEl("button", { text: "Close", cls: "mod-cta" });
+		const skipBtn = actions.createEl("button", { text: t("common.close"), cls: "mod-cta" });
 		skipBtn.addEventListener("click", () => this.close());
 	}
 

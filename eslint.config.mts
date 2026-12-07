@@ -1,7 +1,6 @@
-import tseslint from 'typescript-eslint';
 import obsidianmd from "eslint-plugin-obsidianmd";
 import globals from "globals";
-import { globalIgnores } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import { fileURLToPath } from "url";
 import path from "path";
 
@@ -36,7 +35,7 @@ const SENTENCE_CASE_BRANDS = [
 	"Ko-fi", "Buy Me a Coffee",
 ];
 
-export default tseslint.config(
+export default defineConfig(
 	{
 		languageOptions: {
 			globals: {
@@ -46,6 +45,7 @@ export default tseslint.config(
 				projectService: {
 					allowDefaultProject: [
 						'eslint.config.js',
+						'eslint.config.mts',
 						'manifest.json'
 					]
 				},

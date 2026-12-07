@@ -1,4 +1,5 @@
 import { App, FuzzySuggestModal, TAbstractFile, TFolder } from "obsidian";
+import { t } from "../i18n";
 
 export class FolderPickerModal extends FuzzySuggestModal<TFolder> {
 	private onSelect: (folder: TFolder) => void;
@@ -6,7 +7,7 @@ export class FolderPickerModal extends FuzzySuggestModal<TFolder> {
 	constructor(app: App, onSelect: (folder: TFolder) => void) {
 		super(app);
 		this.onSelect = onSelect;
-		this.setPlaceholder("Type to search folders…");
+		this.setPlaceholder(t("modal.picker.foldersPlaceholder"));
 	}
 
 	getItems(): TFolder[] {
@@ -24,7 +25,7 @@ export class FolderPickerModal extends FuzzySuggestModal<TFolder> {
 	}
 
 	getItemText(folder: TFolder): string {
-		return folder.isRoot() ? "/ (vault root)" : folder.path;
+		return folder.isRoot() ? t("modal.picker.vaultRoot") : folder.path;
 	}
 
 	onChooseItem(folder: TFolder): void {

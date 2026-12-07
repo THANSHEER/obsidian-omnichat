@@ -1,20 +1,26 @@
 import { App, Modal, setIcon } from "obsidian";
 import { GITHUB_REPO } from "../feedback/constants";
+import { t, type LocaleKey } from "../i18n";
 
-const ISSUE_TYPES = [
+const ISSUE_TYPES: readonly {
+	icon: string;
+	labelKey: LocaleKey;
+	descKey: LocaleKey;
+	template: string;
+}[] = [
 	{
 		icon: "bug",
-		label: "Bug report",
-		desc: "Something isn't working.",
+		labelKey: "modal.githubIssue.bugLabel",
+		descKey: "modal.githubIssue.bugDesc",
 		template: "bug_report",
 	},
 	{
 		icon: "lightbulb",
-		label: "Feature request",
-		desc: "Suggest an improvement.",
+		labelKey: "modal.githubIssue.featureLabel",
+		descKey: "modal.githubIssue.featureDesc",
 		template: "feature_request",
 	},
-] as const;
+];
 
 /** Opens a GitHub new-issue page with the appropriate template pre-selected. */
 export class GitHubIssueModal extends Modal {
@@ -28,9 +34,9 @@ export class GitHubIssueModal extends Modal {
 		contentEl.addClass("oc-feedback-modal");
 		contentEl.addClass("oc-issue-modal");
 
-		contentEl.createEl("h3", { text: "Open a GitHub issue" });
+		contentEl.createEl("h3", { text: t("modal.githubIssue.title") });
 		contentEl.createEl("p", {
-			text: "Choose a type — opens in your browser.",
+			text: t("modal.githubIssue.lead"),
 			cls: "oc-feedback-lead",
 		});
 
@@ -43,8 +49,8 @@ export class GitHubIssueModal extends Modal {
 			setIcon(iconEl, type.icon);
 
 			const textEl = card.createDiv({ cls: "oc-issue-card-text" });
-			textEl.createEl("strong", { text: type.label });
-			textEl.createSpan({ text: type.desc });
+			textEl.createEl("strong", { text: t(type.labelKey) });
+			textEl.createSpan({ text: t(type.descKey) });
 
 			card.addEventListener("click", () => {
 				const url = `https://github.com/${GITHUB_REPO}/issues/new?template=${type.template}.md`;
@@ -54,7 +60,7 @@ export class GitHubIssueModal extends Modal {
 		}
 
 		const actions = contentEl.createDiv({ cls: "oc-feedback-actions" });
-		const cancelBtn = actions.createEl("button", { text: "Cancel" });
+		const cancelBtn = actions.createEl("button", { text: t("common.cancel") });
 		cancelBtn.addEventListener("click", () => this.close());
 	}
 

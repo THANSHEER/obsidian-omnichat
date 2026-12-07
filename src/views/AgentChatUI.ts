@@ -127,7 +127,7 @@ export class AgentChatUI {
 		const chatIcon = titleWrap.createSpan({ cls: "agent-session-icon" });
 		setIcon(chatIcon, "messages-square");
 
-		this.sessionTitleEl = titleWrap.createSpan({ cls: "agent-session-title", text: "New Chat" });
+		this.sessionTitleEl = titleWrap.createSpan({ cls: "agent-session-title", text: t("agent.newChat") });
 		this.sessionTitleEl.addEventListener("click", () => this.renameCurrentSession());
 
 		const renameBtn = titleWrap.createEl("button", {
@@ -180,7 +180,7 @@ export class AgentChatUI {
 		});
 		const vaultIcon = this.askVaultBtnEl.createSpan();
 		setIcon(vaultIcon, "book-open");
-		this.askVaultBtnEl.createSpan({ text: "Ask Vault" });
+		this.askVaultBtnEl.createSpan({ text: t("agent.askVault") });
 		this.askVaultBtnEl.title = "Toggle ask vault: automatically search and ground answers in your Obsidian notes";
 		this.askVaultBtnEl.addEventListener("click", () => this.toggleAskVault());
 
@@ -196,7 +196,7 @@ export class AgentChatUI {
 		this.vaultBannerEl = accessories.createDiv({ cls: "agent-vault-active-badge" });
 		const bannerIcon = this.vaultBannerEl.createSpan();
 		setIcon(bannerIcon, "sparkles");
-		this.vaultBannerEl.createSpan({ text: "Vault search active" });
+		this.vaultBannerEl.createSpan({ text: t("agent.vaultSearchActive") });
 		if (!this.isAskVaultActive) this.vaultBannerEl.hide();
 
 		const accessoriesRight = accessories.createDiv({ cls: "agent-input-accessories-right" });
@@ -219,8 +219,8 @@ export class AgentChatUI {
 			this.updateInlineControls();
 			new Notice(
 				this.plugin.settings.dangerouslySkipPermissions
-					? "CLI auto-approve enabled (--dangerously-skip-permissions)."
-					: "CLI safe permission mode enabled.",
+					? t("agent.notice.permAutoApprove")
+					: t("agent.notice.permSafe"),
 			);
 		});
 		this.updateInlineControls();
@@ -282,7 +282,7 @@ export class AgentChatUI {
 
 	private setupListeners(): void {
 		this.inputEl.addEventListener("input", () => {
-			this.inputEl.setCssProps({ height: "auto" });
+			this.inputEl.style.removeProperty("height");
 			this.inputEl.setCssProps({ height: `${Math.min(this.inputEl.scrollHeight, 140)}px` });
 			this.sendBtnEl.disabled = this.inputEl.value.trim() === "" && !this.isGenerating;
 		});
@@ -317,7 +317,7 @@ export class AgentChatUI {
 		this.renderMessages();
 		this.closeHistoryDrawer();
 		this.inputEl.focus();
-		new Notice("Started new chat.");
+		new Notice(t("agent.notice.startedNewChat"));
 	}
 
 	public loadSession(sessionId: string): void {
@@ -376,7 +376,7 @@ export class AgentChatUI {
 		const wasActive = this.activeSessionId === sessionId;
 
 		this.plugin.chatHistory.deleteSession(sessionId);
-		new Notice(`Deleted "${title}".`);
+		new Notice(t("agent.notice.deletedSession", { title }));
 
 		if (wasActive) {
 			const next = this.plugin.chatHistory.getActiveSession();
@@ -427,7 +427,7 @@ export class AgentChatUI {
 
 		const header = this.historyDrawerEl.createDiv({ cls: "agent-history-header" });
 		const titleGroup = header.createDiv({ cls: "agent-history-header-left" });
-		titleGroup.createSpan({ cls: "agent-history-title", text: "Chat History" });
+		titleGroup.createSpan({ cls: "agent-history-title", text: t("agent.chatHistory") });
 
 		const allSessions = this.plugin.chatHistory.getAllSessions();
 		titleGroup.createSpan({ cls: "agent-history-badge", text: `${allSessions.length}` });
@@ -435,7 +435,7 @@ export class AgentChatUI {
 		const headerActions = header.createDiv({ cls: "agent-history-header-actions" });
 		const newChatBtn = headerActions.createEl("button", {
 			cls: "agent-history-new-btn",
-			text: "New chat",
+			text: t("agent.newChat"),
 		});
 		newChatBtn.addEventListener("click", () => this.startNewChat());
 
@@ -466,22 +466,22 @@ export class AgentChatUI {
 		const footer = this.historyDrawerEl.createDiv({ cls: "agent-history-footer" });
 		const clearAllBtn = footer.createEl("button", {
 			cls: "agent-history-clear-all-btn",
-			text: "Clear all history",
+			text: t("agent.clearAllHistory"),
 		});
 		let confirmingClear = false;
 		clearAllBtn.addEventListener("click", () => {
 			if (!confirmingClear) {
 				confirmingClear = true;
-				clearAllBtn.setText("Click again to confirm clear all");
+				clearAllBtn.setText(t("agent.clearAllHistory"));
 				window.setTimeout(() => {
 					confirmingClear = false;
-					clearAllBtn.setText("Clear all history");
+					clearAllBtn.setText(t("agent.clearAllHistory"));
 				}, 4000);
 				return;
 			}
 			this.plugin.chatHistory.clearAllSessions(this.activeEngine);
 			this.startNewChat();
-			new Notice("All chat history cleared.");
+			new Notice(t("agent.notice.historyCleared"));
 		});
 	}
 
@@ -520,7 +520,7 @@ export class AgentChatUI {
 			meta.createSpan({ text: engMeta?.badge ?? session.engine });
 			if (session.messages.length > 0) {
 				meta.createSpan({ text: "•" });
-				meta.createSpan({ text: `${session.messages.length} msg${session.messages.length > 1 ? "s" : ""}` });
+				meta.createSpan({ text: t("agent.msgCount", { count: session.messages.length }) });
 			}
 
 			// Switch session on item click
@@ -595,7 +595,7 @@ export class AgentChatUI {
 		if (this.isAskVaultActive) {
 			this.askVaultBtnEl.addClass("is-active");
 			this.vaultBannerEl.show();
-			new Notice("Ask vault active: OmniChat will search and ground answers in your notes.");
+			new Notice(t("agent.notice.askVaultActive"));
 		} else {
 			this.askVaultBtnEl.removeClass("is-active");
 			this.vaultBannerEl.hide();
@@ -609,9 +609,9 @@ export class AgentChatUI {
 				try {
 					const content = await this.plugin.app.vault.read(file);
 					this.stageContext(file.basename, content, file.path);
-					new Notice(`Attached [[${file.basename}]] to context.`);
+					new Notice(t("agent.notice.attachedNote", { name: file.basename }));
 				} catch (err) {
-					new Notice(`Failed to read "${file.basename}": ${String(err)}`);
+					new Notice(t("agent.notice.readNoteFailed", { name: file.basename, error: String(err) }));
 				}
 			})();
 		}).open();
@@ -619,14 +619,14 @@ export class AgentChatUI {
 
 	private updatePlaceholder(): void {
 		if (this.isAskVaultActive) {
-			this.inputEl.placeholder = "Ask your vault anything… (Shift+Enter for newline)";
+			this.inputEl.placeholder = t("agent.placeholder.vault");
 			return;
 		}
 		const meta = AGENT_ENGINES.find((e) => e.key === this.activeEngine);
 		if (meta?.type === "cli") {
-			this.inputEl.placeholder = `Ask ${meta.label}… (Shift+Enter for newline)`;
+			this.inputEl.placeholder = t("agent.placeholder.default", { engine: meta.label });
 		} else {
-			this.inputEl.placeholder = `Ask ${meta?.label ?? "AI"}… (Shift+Enter for newline)`;
+			this.inputEl.placeholder = t("agent.placeholder.default", { engine: meta?.label ?? "AI" });
 		}
 	}
 
@@ -752,9 +752,9 @@ export class AgentChatUI {
 	}
 
 	public async checkConnection(): Promise<void> {
-		new Notice(`Checking ${this.activeEngine} connection…`);
+		new Notice(t("agent.notice.checkingConnection", { engine: this.activeEngine }));
 		await this.initEngineStatus();
-		new Notice("Connection check complete.");
+		new Notice(t("agent.notice.connectionCheckComplete"));
 	}
 
 	// ── Context Staging ───────────────────────────────────────
@@ -775,7 +775,7 @@ export class AgentChatUI {
 		this.contextTrayEl.show();
 
 		const title = this.contextTrayEl.createDiv({ cls: "agent-context-tray-title" });
-		title.createSpan({ text: `Attached Context (${String(this.stagedContext.length)}):` });
+		title.createSpan({ text: t("agent.attachedContext", { count: this.stagedContext.length }) });
 
 		const pillsContainer = this.contextTrayEl.createDiv({ cls: "agent-context-pills" });
 		this.stagedContext.forEach((item, idx) => {
@@ -833,18 +833,18 @@ export class AgentChatUI {
 		const card = this.chatLogEl.createDiv({ cls: "agent-welcome-card" });
 		const iconEl = card.createDiv({ cls: "agent-welcome-icon" });
 		setIcon(iconEl, "sparkles");
-		card.createEl("h3", { text: "Where should we begin?" });
+		card.createEl("h3", { text: t("agent.emptyTitle") });
 
 		card.createEl("p", {
-			text: "Ask questions, query your vault notes, or run agent workspace tasks.",
+			text: t("agent.emptySubtitle"),
 		});
 
 		const quickChips = card.createDiv({ cls: "agent-quick-chips" });
 		const samplePrompts = [
-			{ label: "Ask Vault: What notes mention...", isVault: true, text: "What notes mention " },
-			{ label: "Summarize active note", isVault: false, text: "Summarize my active note" },
-			{ label: "Find notes with TODO", isVault: true, text: "List all notes with TODO or action items" },
-			{ label: "Draft note outline", isVault: false, text: "Draft a clear outline for " },
+			{ label: t("agent.starter.askVaultLabel"), isVault: true, text: t("agent.starter.askVaultText") },
+			{ label: t("agent.starter.summarizeLabel"), isVault: false, text: t("agent.starter.summarizeText") },
+			{ label: t("agent.starter.todoLabel"), isVault: true, text: t("agent.starter.todoText") },
+			{ label: t("agent.starter.outlineLabel"), isVault: false, text: t("agent.starter.outlineText") },
 		];
 
 		for (const p of samplePrompts) {
@@ -894,7 +894,7 @@ export class AgentChatUI {
 		let stderrEl: HTMLElement | undefined;
 		if (role === "assistant" && this.plugin.settings.showThoughts) {
 			const thoughtDetails = bubble.createEl("details", { cls: "agent-thought-block" });
-			thoughtDetails.createEl("summary", { text: "Reasoning & thoughts" });
+			thoughtDetails.createEl("summary", { text: t("agent.reasoningTitle") });
 			thoughtEl = thoughtDetails.createDiv({ cls: "agent-thought-content" });
 			thoughtDetails.hide();
 		}
@@ -924,7 +924,7 @@ export class AgentChatUI {
 
 		if (role === "assistant") {
 			const stderrDetails = bubble.createEl("details", { cls: "agent-stderr-block" });
-			stderrDetails.createEl("summary", { text: "CLI diagnostics (stderr)" });
+			stderrDetails.createEl("summary", { text: t("agent.stderrSummary") });
 			stderrEl = stderrDetails.createEl("pre", { cls: "agent-stderr-content" });
 			stderrDetails.hide();
 		}
@@ -941,7 +941,7 @@ export class AgentChatUI {
 			copyBtn.title = "Copy to clipboard";
 			copyBtn.addEventListener("click", () => {
 				void navigator.clipboard.writeText(content);
-				new Notice("Copied response to clipboard.");
+				new Notice(t("agent.notice.copiedResponse"));
 			});
 
 			const insertBtn = actionsBar.createEl("button", {
@@ -954,9 +954,9 @@ export class AgentChatUI {
 				const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
 				if (view?.editor) {
 					view.editor.replaceSelection(content);
-					new Notice("Inserted into active document.");
+					new Notice(t("agent.notice.insertedDoc"));
 				} else {
-					new Notice("No active Markdown editor to insert into.");
+					new Notice(t("agent.notice.noActiveEditor"));
 				}
 			});
 
@@ -1040,23 +1040,23 @@ export class AgentChatUI {
 
 			const bar = pre.createDiv({ cls: "agent-code-actions" });
 
-			const copyBtn = bar.createEl("button", { cls: "agent-code-btn", text: "Copy" });
+			const copyBtn = bar.createEl("button", { cls: "agent-code-btn", text: t("common.copy") });
 			copyBtn.addEventListener("click", (e) => {
 				e.stopPropagation();
 				void navigator.clipboard.writeText(code.innerText);
-				copyBtn.setText("Copied!");
-				window.setTimeout(() => copyBtn.setText("Copy"), 1500);
+				copyBtn.setText(t("agent.copied"));
+				window.setTimeout(() => copyBtn.setText(t("common.copy")), 1500);
 			});
 
-			const insertBtn = bar.createEl("button", { cls: "agent-code-btn", text: "Insert" });
+			const insertBtn = bar.createEl("button", { cls: "agent-code-btn", text: t("common.insert") });
 			insertBtn.addEventListener("click", (e) => {
 				e.stopPropagation();
 				const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
 				if (view?.editor) {
 					view.editor.replaceSelection(code.innerText);
-					new Notice("Inserted code into active note.");
+					new Notice(t("agent.notice.insertedCode"));
 				} else {
-					new Notice("No active note found.");
+					new Notice(t("agent.notice.noActiveNote"));
 				}
 			});
 		});
@@ -1074,7 +1074,7 @@ export class AgentChatUI {
 		const text = this.inputEl.value.trim();
 		if (!text) return;
 		this.inputEl.value = "";
-		this.inputEl.setCssProps({ height: "auto" });
+		this.inputEl.style.removeProperty("height");
 		this.sendBtnEl.disabled = true;
 
 		await this.sendMessageDirect(text);
@@ -1103,7 +1103,7 @@ export class AgentChatUI {
 				if (vaultResults.length > 0) {
 					consultedNotes.push(...vaultResults.map((r) => r.title));
 					promptWithContext = VaultQueryService.formatVaultPrompt(vaultResults, promptWithContext);
-					new Notice(`Retrieved ${vaultResults.length} vault note${vaultResults.length > 1 ? "s" : ""} for context.`);
+					new Notice(t("agent.notice.retrievedNotes", { count: vaultResults.length }));
 				}
 			} catch (err) {
 				console.warn("OmniChat: Vault query search failed", err);
@@ -1382,12 +1382,12 @@ export class AgentChatUI {
 			this.abortController = null;
 		}
 		this.setGeneratingState(false);
-		new Notice("Generation stopped.");
+		new Notice(t("agent.notice.generationStopped"));
 	}
 
 	private async exportChatToNote(): Promise<void> {
 		if (this.messages.length === 0) {
-			new Notice("No messages to export.");
+			new Notice(t("agent.notice.noMessagesExport"));
 			return;
 		}
 
@@ -1420,10 +1420,10 @@ export class AgentChatUI {
 			const fullPath = `${folderPath}/${fileName}`;
 			const file = await this.plugin.app.vault.create(fullPath, content);
 			if (file instanceof TFile) {
-				new Notice(`Saved note to ${fullPath}`);
+				new Notice(t("agent.notice.savedNote", { path: fullPath }));
 			}
 		} catch (err) {
-			new Notice(`Failed to save note: ${String(err)}`);
+			new Notice(t("agent.notice.saveNoteFailed", { error: String(err) }));
 		}
 	}
 }

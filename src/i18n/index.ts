@@ -31,6 +31,7 @@ const LOCALE_ALIASES: Record<string, string> = {
 	"zh-cn": "zh-CN",
 	"zh_cn": "zh-CN",
 	"zh-hans": "zh-CN",
+	"zh-hans-cn": "zh-CN",
 	"zh-sg": "zh-CN",
 };
 
@@ -92,7 +93,7 @@ export function t(key: LocaleKey, vars?: Record<string, string | number>): strin
 	let text = LOCALES[activeLocale]?.[key] ?? en[key] ?? key;
 	if (vars) {
 		for (const [k, v] of Object.entries(vars)) {
-			text = text.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+			text = text.replaceAll(`{${k}}`, String(v));
 		}
 	}
 	return text;
