@@ -316,8 +316,7 @@ export const en = {
 	"settings.agent.diagFoundAt": "Found at {path} ({version})",
 	"settings.agent.diagOptionalMissing": "Optional — not found",
 	"settings.support.heading": "Support & community",
-	"settings.support.kofi": "Support the project",
-	"settings.support.githubSponsors": "GitHub Sponsors",
+	"settings.support.buyMeACoffee": "Buy me a coffee",
 	"settings.support.releaseNotes": "Release notes",
 
 	"settings.context.heading": "Context & notes",
@@ -365,8 +364,9 @@ export const en = {
 	"modal.whatsNew.otherPlugins": "Other plugins from the creator",
 	"modal.whatsNew.viewPlugin": "View plugin",
 	"modal.whatsNew.githubIssues": "GitHub issues",
-	"modal.whatsNew.requestFeature": "Request a feature",
-	"modal.whatsNew.giveFeedback": "Give feedback",
+	"modal.whatsNew.openIssue": "Open an issue",
+	"modal.whatsNew.fullChangelog": "Full changelog →",
+	"modal.whatsNew.supportLead": "Enjoying OmniChat? Support ongoing development:",
 
 	"modal.welcome.title": "Welcome to OmniChat",
 	"modal.welcome.subtitle": "Your favorite AI chats — ChatGPT, Claude, Gemini, and more — live in one Obsidian sidebar. Stay in your notes; bring AI to you.",
@@ -412,19 +412,6 @@ export const en = {
 	"modal.picker.notesPlaceholder": "Type to search notes…",
 	"modal.picker.foldersPlaceholder": "Type to search folders…",
 	"modal.picker.vaultRoot": "/ (vault root)",
-
-	"modal.feedback.title": "Send feedback",
-	"modal.feedback.lead": "Feedback opens in your browser on the OmniChat feedback page.",
-	"modal.feedback.openBtn": "Open feedback form",
-
-	"modal.featureRequest.title": "Request a feature",
-	"modal.featureRequest.lead": "Feature requests open in your browser on the OmniChat feature request page.",
-	"modal.featureRequest.openBtn": "Open request form",
-
-	"modal.uninstall.title": "Leaving OmniChat?",
-	"modal.uninstall.leadPrefix": "Sorry to see you go. If you have a moment, please ",
-	"modal.uninstall.link": "Share your feedback",
-	"modal.uninstall.leadSuffix": " — it helps us improve. You can skip this.",
 
 	"modal.githubIssue.title": "Open a GitHub issue",
 	"modal.githubIssue.lead": "Choose a type — opens in your browser.",

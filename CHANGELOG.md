@@ -2,6 +2,26 @@
 
 All notable changes to OmniChat are documented in this file.
 
+## [1.8.4] - 2026-12-09
+
+### v1.8.4 - GitHub Issues, GitHub Pages Site & Post-Update Changelog UI
+
+Removes all external `geekstash.dev` form/API references, routes bug reports and feature requests directly to GitHub Issues, adds a static GitHub Pages site (`site/`), and refreshes the post-update changelog modal with Buy Me a Coffee support.
+
+### Improvements & Changes
+
+- **GitHub Issues & Zero External Forms**:
+  - Removed `FeedbackModal`, `FeatureRequestModal`, `UninstallFeedbackModal`, and the `uninstallPlugin` monkey-patch in `src/main.ts`.
+  - Replaced `geekstash.dev` form links in Settings and the post-update modal with `GitHubIssueModal` and `githubIssueUrl()` (`src/feedback/constants.ts`).
+  - Updated `PRIVACY.md`, `README.md`, and `CLAUDE.md` to reflect zero author-operated backend calls.
+- **GitHub Pages Site (`site/` & `.github/workflows/pages.yml`)**:
+  - Added a `brief2motion`-powered landing page (`site/index.html`), static `site/changelog.html`, and `site/privacy.html`, deployed automatically to GitHub Pages.
+- **Post-Update Changelog UI & Buy Me a Coffee**:
+  - Redesigned `UpdateNotesModal` (`src/modals/UpdateNotesModal.ts`, `styles.css`) with a cleaner header, release date badge, `Full changelog →` link, and a dedicated Buy Me a Coffee support card (`src/modals/supportButtons.ts`).
+  - Replaced Ko-fi and GitHub Sponsors across `manifest.json`, `.github/FUNDING.yml`, `README.md`, Settings, and `site/` with Buy Me a Coffee (`thanshi26`).
+- **Maintenance**:
+  - Updated compatible dev dependencies (`@types/node`, `esbuild`, `tslib`, `typescript-eslint`) with 0 `npm audit` vulnerabilities.
+
 ## [1.8.3] - 2026-12-07
 
 ### v1.8.3 - Complete Simplified Chinese Localization & Security/Lint Updates

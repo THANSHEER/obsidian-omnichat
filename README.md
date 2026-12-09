@@ -166,14 +166,13 @@ See [docs/installation.md](docs/installation.md) for full instructions on instal
 
 ## Privacy
 
-OmniChat does **not** run a backend proxy server and does **not** collect telemetry or user data. CLI processes run locally on your machine, and direct API calls connect securely to the official endpoints. See our full [Privacy Policy](https://geekstash.dev/omnichat/privacy).
+OmniChat does **not** run a backend proxy server and does **not** collect telemetry or user data. CLI processes run locally on your machine, and direct API calls connect securely to the official endpoints. See our full [Privacy Policy](https://thansheer.github.io/obsidian-omnichat/privacy.html).
 
 ## Support
 
 If you find this plugin helpful, consider supporting its development:
 
-[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/THANSHEER)&nbsp;&nbsp;
-[![Buy Me a Coffee at ko-fi.com](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/thanshi)
+<a href="https://www.buymeacoffee.com/thanshi26"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=thanshi26&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00" alt="Buy me a coffee" height="32"></a>
 
 Or leave a star on [GitHub](https://github.com/THANSHEER/obsidian-omnichat) ⭐
 

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniChat · Embedded AI sidebar &amp; agent workspace for Obsidian</title>
+  <meta name="description" content="Embed ChatGPT, Claude, Gemini, Grok, DeepSeek, and local agents inside your Obsidian sidebar. Inject vault notes as context and save responses directly to your vault.">
+  <meta property="og:title" content="OmniChat · Embedded AI sidebar &amp; agent workspace for Obsidian">
+  <meta property="og:description" content="Embed ChatGPT, Claude, Gemini, Grok, DeepSeek, and local agents inside your Obsidian sidebar. Inject vault notes as context and save responses directly to your vault.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#f4efe6">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" integrity="sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/MotionPathPlugin.min.js" integrity="sha384-0PduWGnsKRJBzpu9A/sXL5KEIA1ukwvw/hQ0ygysO756Lfz8NyWKvPuWuwVjdJFX" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.27/dist/lenis.min.js" integrity="sha384-R18XzqnxvVLEF+BYfhpmDx30v7eP83fAckyfoRzK7/Uf6nGqufcmsk0eAKo7S3RU" crossorigin="anonymous"></script>
+</head>
+<body id="top">
+  <section id="hero">
+    <canvas role="img" data-webgl></canvas>
+    <img class="fallback" data-fallback data-src="assets/fallback.png" alt="OmniChat particle emblem">
+    <div class="hero-copy"></div>
+  </section>
+  <main>
+    <noscript>
+      <section class="subpage-hero">
+        <h1>OmniChat</h1>
+        <p class="lede">An embedded AI sidebar and native agent workspace for Obsidian. Chat with ChatGPT, Claude, Gemini, Grok, DeepSeek, or local Ollama models, inject vault notes as context, and save responses directly into your vault.</p>
+        <p><a href="changelog.html">Changelog</a> · <a href="privacy.html">Privacy Policy</a> · <a href="https://github.com/THANSHEER/obsidian-omnichat/issues/new">Report an Issue</a></p>
+      </section>
+    </noscript>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy · OmniChat for Obsidian</title>
+  <meta name="description" content="Privacy policy for OmniChat, a local-first Obsidian plugin with zero telemetry and no backend proxy.">
+  <meta property="og:title" content="Privacy Policy · OmniChat for Obsidian">
+  <meta property="og:description" content="Privacy policy for OmniChat, a local-first Obsidian plugin with zero telemetry and no backend proxy.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#f4efe6">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav solid">
+    <a class="brand" href="index.html">OmniChat</a>
+    <nav class="links">
+      <a href="index.html#story">Features</a>
+      <a href="index.html#details">Details</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="privacy.html" aria-current="page">Privacy</a>
+    </nav>
+    <a class="btn btn-small" href="https://github.com/THANSHEER/obsidian-omnichat">GitHub</a>
+  </header>
+
+  <section class="subpage-hero">
+    <p class="kicker">Local-First</p>
+    <h1>Privacy Policy</h1>
+    <p class="lede">OmniChat is a local Obsidian plugin. This policy explains what the plugin stores locally on your machine and what it does not collect.</p>
+  </section>
+
+  <main id="main">
+    <section class="doc-section">
+      <article class="doc-card">
+        <h2>What OmniChat does not do</h2>
+        <ul>
+          <li>It does not send telemetry, analytics, or crash reports.</li>
+          <li>It does not run any author-operated backend proxy server.</li>
+          <li>It does not store or transmit your data to third parties other than the AI service you explicitly choose to use.</li>
+        </ul>
+        <p>The first-install welcome and update changelog modals stay local (aside from fetching public GitHub release notes for your installed version). Bug reports and feature requests open <a href="https://github.com/THANSHEER/obsidian-omnichat/issues">GitHub Issues</a> in your browser only when you choose to file one.</p>
+      </article>
+
+      <article class="doc-card">
+        <h2>What OmniChat stores locally</h2>
+        <h3>Service sessions</h3>
+        <p>When you sign in to an AI service inside the panel, the session is stored by Electron in the local partition <code>persist:aibrowser-chat</code> so you stay signed in across Obsidian restarts:</p>
+        <ul>
+          <li><strong>macOS:</strong> <code>~/Library/Application Support/obsidian/Partitions/persist_aibrowser-chat/</code></li>
+          <li><strong>Windows:</strong> <code>%APPDATA%\obsidian\Partitions\persist_aibrowser-chat\</code></li>
+          <li><strong>Linux:</strong> <code>~/.config/obsidian/Partitions/persist_aibrowser-chat/</code></li>
+        </ul>
+
+        <h3>Plugin settings</h3>
+        <p>Plugin settings are stored in your vault under <code>&lt;vault&gt;/.obsidian/plugins/aibrowser-chat/data.json</code>, including enabled services, saved context item paths, prompt templates, custom service URLs, save-folder configuration, theme and startup preferences, and the last seen plugin version.</p>
+      </article>
+
+      <article class="doc-card">
+        <h2>Vault file &amp; clipboard access</h2>
+        <h3>Vault file access</h3>
+        <p>OmniChat enumerates vault Markdown file paths only on explicit user action: when you open <strong>Pick note</strong> to search notes by name or content, or when you choose <strong>Append to existing note</strong> to pick a target file. File contents are read locally when searching, adding context to AI, or appending a saved response.</p>
+
+        <h3>Clipboard access</h3>
+        <ul>
+          <li><strong>Writes to clipboard:</strong> When direct DOM injection into an AI web page is blocked, OmniChat copies your context text to the clipboard so you can paste with Cmd+V / Ctrl+V.</li>
+          <li><strong>Reads from clipboard:</strong> Only when you explicitly click <strong>Save</strong>, reading the clipboard to save the response as a vault note.</li>
+        </ul>
+        <p>No clipboard content is ever sent anywhere other than the AI service page you are actively using.</p>
+      </article>
+    </section>
+  </main>
+
+  <div class="footer-wrap">
+    <footer class="footer">
+      <p class="brand">OmniChat</p>
+      <p class="tag">MIT License · <a href="index.html">Home</a> · <a href="changelog.html">Changelog</a> · <a href="https://github.com/THANSHEER/obsidian-omnichat/issues/new">Report an Issue</a></p>
+      <p class="credit"><a href="https://www.buymeacoffee.com/thanshi26"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=thanshi26&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00" alt="Buy me a coffee" height="36"></a></p>
+    </footer>
+  </div>
+</body>
+</html>

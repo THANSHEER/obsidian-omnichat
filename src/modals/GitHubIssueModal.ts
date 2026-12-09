@@ -1,12 +1,12 @@
 import { App, Modal, setIcon } from "obsidian";
-import { GITHUB_REPO } from "../feedback/constants";
+import { githubIssueUrl, type GitHubIssueTemplate } from "../feedback/constants";
 import { t, type LocaleKey } from "../i18n";
 
 const ISSUE_TYPES: readonly {
 	icon: string;
 	labelKey: LocaleKey;
 	descKey: LocaleKey;
-	template: string;
+	template: GitHubIssueTemplate;
 }[] = [
 	{
 		icon: "bug",
@@ -53,8 +53,7 @@ export class GitHubIssueModal extends Modal {
 			textEl.createSpan({ text: t(type.descKey) });
 
 			card.addEventListener("click", () => {
-				const url = `https://github.com/${GITHUB_REPO}/issues/new?template=${type.template}.md`;
-				window.open(url, "_blank");
+				window.open(githubIssueUrl(type.template), "_blank");
 				this.close();
 			});
 		}

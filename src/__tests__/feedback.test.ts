@@ -7,25 +7,24 @@ import {
 	formatFileSize,
 	type GitHubReleaseAsset,
 } from "../feedback/github";
-import { PRODUCT_SLUG, productFormSiteUrl } from "../feedback/constants";
+import { GITHUB_REPO, PAGES_BASE_URL, githubIssueUrl } from "../feedback/constants";
 
 describe("feedback constants", () => {
-	it("uses the omnichat product slug", () => {
-		expect(PRODUCT_SLUG).toBe("omnichat");
+	it("points to the GitHub repository", () => {
+		expect(GITHUB_REPO).toBe("THANSHEER/obsidian-omnichat");
 	});
 
-	it("builds hosted form URLs on the website, not the API", () => {
-		expect(productFormSiteUrl("feedback")).toBe("https://geekstash.dev/omnichat/feedback");
-		expect(productFormSiteUrl("feature-request")).toBe(
-			"https://geekstash.dev/omnichat/feature-request",
+	it("points to the GitHub Pages site", () => {
+		expect(PAGES_BASE_URL).toBe("https://thansheer.github.io/obsidian-omnichat");
+	});
+
+	it("builds GitHub new-issue URLs", () => {
+		expect(githubIssueUrl()).toBe("https://github.com/THANSHEER/obsidian-omnichat/issues/new");
+		expect(githubIssueUrl("bug_report")).toBe(
+			"https://github.com/THANSHEER/obsidian-omnichat/issues/new?template=bug_report.md",
 		);
-		expect(productFormSiteUrl("uninstall")).toBe("https://geekstash.dev/omnichat/uninstall");
-		expect(productFormSiteUrl("bug-report")).toBe("https://geekstash.dev/omnichat/bug-report");
-	});
-
-	it("appends an optional topic to the feedback URL", () => {
-		expect(productFormSiteUrl("feedback", { topic: "post-update" })).toBe(
-			"https://geekstash.dev/omnichat/feedback?topic=post-update",
+		expect(githubIssueUrl("feature_request")).toBe(
+			"https://github.com/THANSHEER/obsidian-omnichat/issues/new?template=feature_request.md",
 		);
 	});
 });

@@ -323,8 +323,7 @@ export const zhCN: LocaleDict = {
 	"settings.agent.diagFoundAt": "已在 {path} 找到（{version}）",
 	"settings.agent.diagOptionalMissing": "可选——未找到",
 	"settings.support.heading": "支持与社区",
-	"settings.support.kofi": "支持项目",
-	"settings.support.githubSponsors": "GitHub Sponsors",
+	"settings.support.buyMeACoffee": "请我喝杯咖啡",
 	"settings.support.releaseNotes": "更新日志",
 
 	"settings.context.heading": "上下文与笔记",
@@ -372,8 +371,9 @@ export const zhCN: LocaleDict = {
 	"modal.whatsNew.otherPlugins": "作者的其他插件",
 	"modal.whatsNew.viewPlugin": "查看插件",
 	"modal.whatsNew.githubIssues": "GitHub 问题反馈",
-	"modal.whatsNew.requestFeature": "功能建议",
-	"modal.whatsNew.giveFeedback": "提供反馈",
+	"modal.whatsNew.openIssue": "提交问题",
+	"modal.whatsNew.fullChangelog": "完整更新日志 →",
+	"modal.whatsNew.supportLead": "喜欢 OmniChat 吗？欢迎支持持续开发：",
 
 	"modal.welcome.title": "欢迎使用 OmniChat",
 	"modal.welcome.subtitle": "您喜爱的 AI 对话——ChatGPT、Claude、Gemini 等——齐聚同一 Obsidian 侧边栏。专注您的笔记，让 AI 随时相伴。",
@@ -419,19 +419,6 @@ export const zhCN: LocaleDict = {
 	"modal.picker.notesPlaceholder": "输入以搜索笔记…",
 	"modal.picker.foldersPlaceholder": "输入以搜索文件夹…",
 	"modal.picker.vaultRoot": "/（仓库根目录）",
-
-	"modal.feedback.title": "发送反馈",
-	"modal.feedback.lead": "反馈将在您的浏览器中打开 OmniChat 反馈页面。",
-	"modal.feedback.openBtn": "打开反馈表单",
-
-	"modal.featureRequest.title": "请求新功能",
-	"modal.featureRequest.lead": "功能建议将在您的浏览器中打开 OmniChat 功能请求页面。",
-	"modal.featureRequest.openBtn": "打开请求表单",
-
-	"modal.uninstall.title": "要离开 OmniChat 了吗？",
-	"modal.uninstall.leadPrefix": "舍不得您走。如果您有空，请",
-	"modal.uninstall.link": "分享您的反馈",
-	"modal.uninstall.leadSuffix": "——这有助于我们改进。您可以跳过。",
 
 	"modal.githubIssue.title": "打开 GitHub 问题",
 	"modal.githubIssue.lead": "选择类型——将在您的浏览器中打开。",

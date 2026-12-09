@@ -1,9 +1,8 @@
-import { App, Notice, PluginSettingTab, sanitizeHTMLToDom, Setting, type SettingDefinitionItem } from "obsidian";
+import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import type AIChatPlugin from "./main";
 import { CHATGPT_URL, SERVICE_META, ServiceKey, SERVICE_URLS } from "./constants";
-import { FeatureRequestModal } from "./modals/FeatureRequestModal";
-import { FeedbackModal } from "./modals/FeedbackModal";
 import { GitHubIssueModal } from "./modals/GitHubIssueModal";
+import { renderFundingButtons } from "./modals/supportButtons";
 import { renderSiblingPluginsSection } from "./modals/siblingPlugins";
 import { getCleanUserAgent, getServiceKey, normalizeUrl } from "./utils";
 import { AGENT_ENGINES, type AgentEngineKey, type UIMode } from "./types/agent";
@@ -1009,80 +1008,13 @@ export class AIChatSettingTab extends PluginSettingTab {
 
 	private renderSupportBanner(containerEl: HTMLElement): void {
 		const funding = (this.plugin.manifest as unknown as { fundingUrl?: string | Record<string, string> })?.fundingUrl;
-		const kofiUrl = typeof funding === "object" && funding !== null
-			? Object.entries(funding).find(([k]) => k.toLowerCase().includes("coffee") || k.toLowerCase().includes("ko-fi") || k.toLowerCase().includes("kofi"))?.[1]
-			: typeof funding === "string" ? funding : undefined;
-		const githubUrl = typeof funding === "object" && funding !== null
-			? Object.entries(funding).find(([k]) => k.toLowerCase().includes("github") || k.toLowerCase().includes("sponsor"))?.[1]
-			: undefined;
-
 		const bannerEl = containerEl.createDiv({ cls: "oc-support-banner" });
 
-		const KOFI_SVG = `<svg width="24" height="24" viewBox="0 0 241 194" fill="none" xmlns="http://www.w3.org/2000/svg" class="oc-kofi-icon" aria-hidden="true">
-			<path d="M96.1344 193.911C61.1312 193.911 32.6597 178.256 15.9721 149.829C1.19788 124.912 -0.00585938 97.9229 -0.00585938 67.7662C-0.00585938 49.8876 5.37293 34.3215 15.5413 22.7466C24.8861 12.1157 38.1271 5.22907 52.8317 3.35378C70.2858 1.14271 91.9848 0.958984 114.545 0.958984C151.259 0.958984 161.63 1.4088 176.075 2.85328C195.29 4.76026 211.458 11.932 222.824 23.5955C234.368 35.4428 240.469 51.2624 240.469 69.3627V72.9994C240.469 103.885 219.821 129.733 191.046 136.759C188.898 141.827 186.237 146.871 183.089 151.837L183.006 151.964C172.869 167.632 149.042 193.918 103.401 193.918H96.1281L96.1344 193.911Z" fill="#FF5A16"/>
-		</svg>`;
-
-		const GITHUB_SVG = `<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-			<path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 008 13.393a20.561 20.561 0 003.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.75.75 0 01-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5z"/>
-		</svg>`;
-
-		const btnsEl = bannerEl.createDiv({ cls: "oc-support-banner-btns" });
-
-		if (kofiUrl) {
-			const kofiBtn = btnsEl.createEl("a", {
-				cls: "oc-support-banner-btn oc-support-kofi-btn",
-				href: kofiUrl,
-				attr: { target: "_blank", rel: "noopener noreferrer", "aria-label": "Support on Ko-fi" },
-			});
-			kofiBtn.appendChild(sanitizeHTMLToDom(KOFI_SVG));
-			kofiBtn.createSpan({ text: t("settings.support.kofi") });
-			kofiBtn.addEventListener("click", (e) => {
-				e.preventDefault();
-				window.open(kofiUrl, "_blank");
-			});
-		}
-
-		if (githubUrl) {
-			const ghBtn = btnsEl.createEl("a", {
-				cls: "oc-support-banner-btn oc-support-github-btn",
-				href: githubUrl,
-				attr: { target: "_blank", rel: "noopener noreferrer", "aria-label": "Sponsor on GitHub" },
-			});
-			ghBtn.appendChild(sanitizeHTMLToDom(GITHUB_SVG));
-			ghBtn.createSpan({ text: t("settings.support.githubSponsors") });
-			ghBtn.addEventListener("click", (e) => {
-				e.preventDefault();
-				window.open(githubUrl, "_blank");
-			});
-		}
+		renderFundingButtons(bannerEl, funding);
 
 		bannerEl.createDiv({ cls: "oc-support-banner-divider" });
 
 		const linksEl = bannerEl.createDiv({ cls: "oc-support-banner-links" });
-
-		const feedbackLink = linksEl.createEl("a", {
-			text: t("modal.whatsNew.giveFeedback"),
-			cls: "oc-support-text-link",
-			attr: { role: "button" },
-		});
-		feedbackLink.addEventListener("click", (e) => {
-			e.preventDefault();
-			new FeedbackModal(this.app, "settings").open();
-		});
-
-		linksEl.createSpan({ cls: "oc-support-link-sep", text: "·" });
-
-		const featureLink = linksEl.createEl("a", {
-			text: t("modal.whatsNew.requestFeature"),
-			cls: "oc-support-text-link",
-			attr: { role: "button" },
-		});
-		featureLink.addEventListener("click", (e) => {
-			e.preventDefault();
-			new FeatureRequestModal(this.app).open();
-		});
-
-		linksEl.createSpan({ cls: "oc-support-link-sep", text: "·" });
 
 		const issuesLink = linksEl.createEl("a", {
 			text: t("modal.whatsNew.githubIssues"),

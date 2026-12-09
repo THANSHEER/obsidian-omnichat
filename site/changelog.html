@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changelog · OmniChat for Obsidian</title>
+  <meta name="description" content="Release history and notable changes for OmniChat, the embedded AI sidebar and agent workspace plugin for Obsidian.">
+  <meta property="og:title" content="Changelog · OmniChat for Obsidian">
+  <meta property="og:description" content="Release history and notable changes for OmniChat, the embedded AI sidebar and agent workspace plugin for Obsidian.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#f4efe6">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav solid">
+    <a class="brand" href="index.html">OmniChat</a>
+    <nav class="links">
+      <a href="index.html#story">Features</a>
+      <a href="index.html#details">Details</a>
+      <a href="changelog.html" aria-current="page">Changelog</a>
+      <a href="privacy.html">Privacy</a>
+    </nav>
+    <a class="btn btn-small" href="https://github.com/THANSHEER/obsidian-omnichat">GitHub</a>
+  </header>
+
+  <section class="subpage-hero">
+    <p class="kicker">Release History</p>
+    <h1>Changelog</h1>
+    <p class="lede">All notable changes to OmniChat are documented here and published alongside <a href="https://github.com/THANSHEER/obsidian-omnichat/releases">GitHub Releases</a>.</p>
+  </section>
+
+  <main id="main">
+    <section class="doc-section">
+      <article class="doc-card">
+        <div class="changelog-meta">
+          <span class="changelog-badge">v1.8.4</span>
+          <span class="changelog-date">2026-12-09</span>
+        </div>
+        <h2>GitHub Issues, GitHub Pages Site &amp; Post-Update Changelog UI</h2>
+        <ul>
+          <li><strong>GitHub Issues &amp; Zero External Forms:</strong> Removed <code>geekstash.dev</code> forms and uninstall survey; bug reports and feature requests now open directly in GitHub Issues.</li>
+          <li><strong>GitHub Pages Site:</strong> Added the static landing page, changelog, and privacy policy in <code>site/</code> with automated GitHub Pages deployment.</li>
+          <li><strong>Post-Update Modal &amp; Buy Me a Coffee:</strong> Redesigned the post-update changelog modal and replaced Ko-fi and GitHub Sponsors with Buy Me a Coffee (<code>thanshi26</code>).</li>
+          <li><strong>Maintenance:</strong> Updated compatible dev dependencies with zero audit vulnerabilities.</li>
+        </ul>
+      </article>
+
+      <article class="doc-card">
+        <div class="changelog-meta">
+          <span class="changelog-badge">v1.8.3</span>
+          <span class="changelog-date">2026-12-07</span>
+        </div>
+        <h2>Complete Simplified Chinese Localization &amp; Security/Lint Updates</h2>
+        <ul>
+          <li><strong>Complete Simplified Chinese (<code>zh-CN</code>) Coverage (#34):</strong> Expanded <code>en.ts</code> and <code>zh-CN.ts</code> with 269+ localized UI strings across all modals, command palette entries, context menus, views, and settings.</li>
+          <li><strong>i18n Parity &amp; Performance:</strong> Replaced per-call <code>RegExp</code> construction in <code>t()</code> with <code>replaceAll</code>, added <code>zh-hans-cn</code> alias support, and enforced 100% key and placeholder parity in tests.</li>
+          <li><strong>Security &amp; Maintenance:</strong> Upgraded <code>eslint-plugin-obsidianmd</code> to <code>0.6.0</code> and resolved all dependency audit advisories.</li>
+        </ul>
+      </article>
+
+      <article class="doc-card">
+        <div class="changelog-meta">
+          <span class="changelog-badge">v1.8.2</span>
+          <span class="changelog-date">2026-11-25</span>
+        </div>
+        <h2>Obsidian Review Compliance &amp; Release Asset Cleanup</h2>
+        <ul>
+          <li><strong>Agent CLI Service:</strong> Removed dynamic <code>require</code> fallback and control-character regex literals, and replaced untyped <code>Buffer</code>/<code>process</code> references with <code>TextDecoder</code> and typed helpers.</li>
+          <li><strong>Release Assets:</strong> Streamlined GitHub release workflow artifacts with SHA-256 checksums.</li>
+        </ul>
+      </article>
+
+      <article class="doc-card">
+        <div class="changelog-meta">
+          <span class="changelog-badge">v1.8.1</span>
+          <span class="changelog-date">2026-11-25</span>
+        </div>
+        <h2>Update Modal Localization &amp; Release Polish</h2>
+        <ul>
+          <li>Localized the update notes modal and sibling plugin cards, and refined release note formatting.</li>
+        </ul>
+      </article>
+
+      <article class="doc-card">
+        <div class="changelog-meta">
+          <span class="changelog-badge">v1.8.0</span>
+          <span class="changelog-date">2026-11-25</span>
+        </div>
+        <h2>Native Agent Mode, CLI Engines &amp; Vault Grounding</h2>
+        <ul>
+          <li><strong>Unified Agent Chat UI:</strong> Run local CLI agents (Claude Code, Codex, Gemini CLI) or direct Anthropic, OpenAI, and Ollama APIs natively inside Obsidian.</li>
+          <li><strong>Persistent Session History:</strong> Automatically saves and manages local Agent chat sessions with vault note grounding.</li>
+          <li><strong>Webview Theme Sync:</strong> Automatically syncs Obsidian theme tokens into embedded AI webviews.</li>
+        </ul>
+      </article>
+
+      <article class="doc-card">
+        <div class="changelog-meta">
+          <span class="changelog-badge">v1.7.0 – v1.7.5</span>
+          <span class="changelog-date">2026-08 – 2026-09</span>
+        </div>
+        <h2>Split View, Prompt Templates &amp; Ollama Support</h2>
+        <ul>
+          <li>Added side-by-side split AI panels, reusable prompt templates, and native local Ollama chat UI.</li>
+          <li>Added first-install onboarding tour, in-app release notes viewer, and GitHub issue links.</li>
+          <li>Added note/folder pickers, frontmatter stripping, and save-to-vault destinations (new note, append, insert at cursor).</li>
+        </ul>
+      </article>
+
+      <article class="doc-card">
+        <div class="changelog-meta">
+          <span class="changelog-badge">v1.0.0 – v1.6.0</span>
+          <span class="changelog-date">2026-05 – 2026-08</span>
+        </div>
+        <h2>Foundation &amp; Multi-Service Sidebar</h2>
+        <ul>
+          <li>Initial release with embedded Electron webview sidebar for ChatGPT, Claude, Gemini, Grok, DeepSeek, Perplexity, Copilot, Manus AI, Kimi, and custom URLs.</li>
+          <li>Persistent Electron session partition (<code>persist:aibrowser-chat</code>) and clipboard fallback injection.</li>
+        </ul>
+      </article>
+    </section>
+
+    <div class="cta-wrap">
+      <section class="cta-band">
+        <p class="kicker">GitHub</p>
+        <h2>Found a bug or have an idea?</h2>
+        <p>Browse all releases or open an issue directly on GitHub.</p>
+        <a class="btn" href="https://github.com/THANSHEER/obsidian-omnichat/issues/new">Open a GitHub Issue</a>
+      </section>
+    </div>
+  </main>
+
+  <div class="footer-wrap">
+    <footer class="footer">
+      <p class="brand">OmniChat</p>
+      <p class="tag">MIT License · <a href="index.html">Home</a> · <a href="privacy.html">Privacy Policy</a> · <a href="https://github.com/THANSHEER/obsidian-omnichat/issues/new">Report an Issue</a></p>
+      <p class="credit"><a href="https://www.buymeacoffee.com/thanshi26"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=thanshi26&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00" alt="Buy me a coffee" height="36"></a></p>
+    </footer>
+  </div>
+</body>
+</html>
