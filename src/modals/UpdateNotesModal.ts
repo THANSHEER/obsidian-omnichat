@@ -1,9 +1,9 @@
 import { App, Component, MarkdownRenderer, Modal, sanitizeHTMLToDom } from "obsidian";
 import { type ReleaseNotes } from "../feedback/github";
-import { FeedbackModal } from "./FeedbackModal";
-import { FeatureRequestModal } from "./FeatureRequestModal";
-import { GITHUB_REPO } from "../feedback/constants";
+import { GitHubIssueModal } from "./GitHubIssueModal";
+import { GITHUB_REPO, PAGES_BASE_URL } from "../feedback/constants";
 import { renderSiblingPluginsSection } from "./siblingPlugins";
+import { renderFundingButtons } from "./supportButtons";
 import { t } from "../i18n";
 
 /** Official OmniChat logo SVG (from assests/logo.svg), without SVG filters stripped by sanitizeHTMLToDom. */
@@ -77,6 +77,12 @@ export class UpdateNotesModal extends Modal {
 			cls: "oc-update-version-badge",
 			text: t("modal.whatsNew.updatedFrom", { previous: this.previousVersion }),
 		});
+		if (this.notes?.publishedAt) {
+			const dateStr = this.notes.publishedAt.slice(0, 10);
+			if (dateStr) {
+				metaRow.createSpan({ cls: "oc-update-date-badge", text: dateStr });
+			}
+		}
 		if (this.notes?.htmlUrl) {
 			const ghLink = metaRow.createEl("a", {
 				cls: "oc-update-gh-link",
@@ -86,6 +92,13 @@ export class UpdateNotesModal extends Modal {
 			ghLink.setAttr("target", "_blank");
 			ghLink.setAttr("rel", "noopener");
 		}
+		const changelogLink = metaRow.createEl("a", {
+			cls: "oc-update-gh-link",
+			text: t("modal.whatsNew.fullChangelog"),
+			href: `${PAGES_BASE_URL}/changelog.html`,
+		});
+		changelogLink.setAttr("target", "_blank");
+		changelogLink.setAttr("rel", "noopener");
 
 		// ── Current Version Changelog ─────────────────────────────
 		const body = contentEl.createDiv({ cls: "oc-update-notes markdown-rendered" });
@@ -105,31 +118,34 @@ export class UpdateNotesModal extends Modal {
 			releasesLink.setAttr("rel", "noopener");
 		}
 
+		// ── Support / Buy Me a Coffee ─────────────────────────────
+		const supportCard = contentEl.createDiv({ cls: "oc-update-support-card" });
+		supportCard.createSpan({
+			cls: "oc-update-support-lead",
+			text: t("modal.whatsNew.supportLead"),
+		});
+		renderFundingButtons(supportCard);
+
 		// ── Other Plugins ─────────────────────────────────────────
 		renderSiblingPluginsSection(contentEl);
 
 		// ── Action Buttons ────────────────────────────────────────
 		const actions = contentEl.createDiv({ cls: "oc-feedback-actions oc-update-actions" });
 
-		const closeBtn = actions.createEl("button", { text: t("common.close") });
-		closeBtn.addEventListener("click", () => this.close());
-
-		const issuesBtn = actions.createEl("button", { text: t("modal.whatsNew.githubIssues") });
+		const leftActions = actions.createDiv({ cls: "oc-update-actions-left" });
+		const issuesBtn = leftActions.createEl("button", { text: t("modal.whatsNew.githubIssues") });
 		issuesBtn.addEventListener("click", () => {
 			window.open(`https://github.com/${GITHUB_REPO}/issues`, "_blank");
 		});
 
-		const featureBtn = actions.createEl("button", { text: t("modal.whatsNew.requestFeature") });
-		featureBtn.addEventListener("click", () => {
+		const newIssueBtn = leftActions.createEl("button", { text: t("modal.whatsNew.openIssue") });
+		newIssueBtn.addEventListener("click", () => {
 			this.close();
-			new FeatureRequestModal(this.app).open();
+			new GitHubIssueModal(this.app).open();
 		});
 
-		const feedbackBtn = actions.createEl("button", { text: t("modal.whatsNew.giveFeedback"), cls: "mod-cta" });
-		feedbackBtn.addEventListener("click", () => {
-			this.close();
-			new FeedbackModal(this.app, "post-update").open();
-		});
+		const closeBtn = actions.createEl("button", { text: t("common.close"), cls: "mod-cta" });
+		closeBtn.addEventListener("click", () => this.close());
 	}
 
 	onClose(): void {

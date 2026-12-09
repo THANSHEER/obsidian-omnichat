@@ -1,9 +1,8 @@
-import { App, Editor, Menu, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
+import { Editor, Menu, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { registerCommands } from "./commands";
 import { SERVICE_META, SERVICE_URLS, ServiceKey } from "./constants";
 import { fetchReleaseNotes } from "./feedback/github";
 import { UpdateNotesModal } from "./modals/UpdateNotesModal";
-import { UninstallFeedbackModal } from "./modals/UninstallFeedbackModal";
 import { WelcomeModal } from "./modals/WelcomeModal";
 import { ContextItem, DEFAULT_SETTINGS, DockSettings, AIChatSettingTab } from "./settings";
 import { getCleanUserAgent, getChromeClientHints, getServiceKey, getFirefoxUserAgent, isGoogleAuthUrl } from "./utils";
@@ -51,11 +50,6 @@ function getElectronApi(): ElectronApi | null {
 	return null;
 }
 
-/** Internal Plugins API — uninstallPlugin is not in the public typings. */
-type PluginsApi = {
-	uninstallPlugin: (pluginId: string) => Promise<void>;
-};
-
 export default class AIChatPlugin extends Plugin {
 	settings: DockSettings;
 	chatHistory: ChatHistoryService;
@@ -63,8 +57,6 @@ export default class AIChatPlugin extends Plugin {
 	private isFirstInstall = false;
 	/** False after onunload — skips late update-modal opens. */
 	private pluginActive = false;
-	/** Restored in onunload so disable does not leave a dangling patch. */
-	private originalUninstallPlugin: ((pluginId: string) => Promise<void>) | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -73,7 +65,6 @@ export default class AIChatPlugin extends Plugin {
 		await this.chatHistory.loadStore();
 		this.pluginActive = true;
 		this.configureElectronSession();
-		this.patchUninstallFeedback();
 
 		this.registerView(
 			AI_CHAT_VIEW_TYPE,
@@ -130,47 +121,6 @@ export default class AIChatPlugin extends Plugin {
 	onunload(): void {
 		this.pluginActive = false;
 		void this.chatHistory?.saveStoreNow();
-		this.unpatchUninstallFeedback();
-	}
-
-	/**
-	 * Obsidian has no public onUninstall hook. Intercept uninstallPlugin so the
-	 * feedback form runs only on uninstall — not when the plugin is merely disabled.
-	 */
-	private patchUninstallFeedback(): void {
-		const plugins = this.getPluginsApi();
-		if (!plugins) return;
-
-		this.originalUninstallPlugin = plugins.uninstallPlugin.bind(plugins);
-		const original = this.originalUninstallPlugin;
-		const pluginId = this.manifest.id;
-
-		plugins.uninstallPlugin = async (id: string) => {
-			if (id === pluginId) {
-				await this.promptUninstallFeedback();
-			}
-			return original(id);
-		};
-	}
-
-	private unpatchUninstallFeedback(): void {
-		const plugins = this.getPluginsApi();
-		if (!plugins || !this.originalUninstallPlugin) return;
-		plugins.uninstallPlugin = this.originalUninstallPlugin;
-		this.originalUninstallPlugin = null;
-	}
-
-	private getPluginsApi(): PluginsApi | null {
-		const plugins = (this.app as App & { plugins?: PluginsApi }).plugins;
-		if (!plugins || typeof plugins.uninstallPlugin !== "function") return null;
-		return plugins;
-	}
-
-	/** Show the uninstall survey and wait until the user skips or submits. */
-	private promptUninstallFeedback(): Promise<void> {
-		return new Promise(resolve => {
-			new UninstallFeedbackModal(this.app, () => resolve()).open();
-		});
 	}
 
 	/**

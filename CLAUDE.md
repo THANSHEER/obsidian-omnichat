@@ -49,7 +49,7 @@ src/
     locales/en.ts      English source dictionary (LocaleKey / LocaleDict)
     locales/zh-CN.ts   Simplified Chinese (简体中文) dictionary
   feedback/
-    constants.ts       Geekstash Forms site URLs (productFormSiteUrl) — hosted forms, opened in the browser
+    constants.ts       GitHub repository and GitHub Pages URLs (`GITHUB_REPO`, `PAGES_BASE_URL`, `githubIssueUrl`)
     github.ts          Fetch/format GitHub release notes for the update-notes modal
   services/
     AgentCliService.ts CLI executable detection and process spawning
@@ -72,9 +72,6 @@ src/
     UpdateNotesModal.ts      Changelog modal shown after a version bump (uses feedback/github.ts)
     GitHubIssueModal.ts      Choose bug report or feature request on GitHub
     siblingPlugins.ts        Creator's sibling plugins showcase
-    FeedbackModal.ts         Opens the hosted feedback form in the browser
-    FeatureRequestModal.ts   Opens the hosted feature-request form in the browser
-    UninstallFeedbackModal.ts  Opens the hosted uninstall survey in the browser
 ```
 
 ## Data flow
@@ -101,11 +98,6 @@ Install / update
   → onLayoutReady calls showInstallOrUpdateModal()
   → first install (no lastSeenVersion) → WelcomeModal, lastSeenVersion set silently otherwise
   → version bump → fetchReleaseNotes() → UpdateNotesModal
-
-Uninstall
-  → main.ts monkey-patches app.plugins.uninstallPlugin (no public onUninstall hook exists)
-  → intercept fires only for this plugin's id → UninstallFeedbackModal → original uninstallPlugin
-  → patch is restored in onunload so a mere disable never leaves it dangling
 ```
 
 ## Key design constraints
@@ -114,7 +106,7 @@ Uninstall
 - **Injection is best-effort.** `webview.executeJavaScript()` targets third-party chat DOMs that can change; the clipboard write is the mandatory fallback.
 - **Persistence lives in `DockSettings`.** Context items, service toggles, templates, custom services, and save-folder preferences are stored via `plugin.saveData()`. Context items are the single source of truth — views re-sync from settings on render so split panels stay consistent.
 - **Desktop only.** Do not add mobile compatibility layers.
-- **No backend, no direct API calls to Geekstash.** Feedback/feature-request/uninstall surveys must never call `api.geekstash.dev` or embed Turnstile inside the plugin — always open the hosted form via `productFormSiteUrl()` (`src/feedback/constants.ts`) in the user's default browser (`window.open(...)`).
+- **No backend, no telemetry.** Bug reports and feature requests open GitHub Issues via `githubIssueUrl()` (`src/feedback/constants.ts`) in the user's default browser (`window.open(...)`).
 - **No `innerHTML`.** Build DOM imperatively with `createEl` / `createElement`.
 - **No CSS `!important`.** Do not use `!important` in `styles.css` (enforced by `scripts/validate-obsidian.mjs`); use scoped selectors instead.
 - **Avoid** bundled credentials or API keys, and any file access outside `app.vault`.

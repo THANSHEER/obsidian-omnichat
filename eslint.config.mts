@@ -32,7 +32,7 @@ const SENTENCE_CASE_BRANDS = [
 	// Sibling plugins & tools
 	"Mermaid Flow", "NoteFlare", "WYSIWYG",
 	// Donation / Sponsor brands
-	"Ko-fi", "Buy Me a Coffee",
+	"Buy Me a Coffee",
 ];
 
 export default defineConfig(
@@ -75,6 +75,7 @@ export default defineConfig(
 		"main.js",
 		"package.json",
 		"scripts/**",
+		"site/**",
 		// Test infrastructure — not part of the plugin source
 		"__mocks__/**",
 		"src/__tests__/**",

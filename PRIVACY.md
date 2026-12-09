@@ -4,15 +4,11 @@ OmniChat is a local Obsidian plugin. This policy explains what the plugin stores
 
 ## What OmniChat does not do
 
-- It does not send telemetry or analytics by default.
+- It does not send telemetry, analytics, or crash reports.
+- It does not run any author-operated backend server.
 - It does not store API keys.
-- Optional feedback you choose to submit (see below) is the only author-operated network call.
 
-## Optional feedback
-
-If you use **General feedback**, **Request a feature**, or **Uninstall feedback** in settings (or the post-update “Give feedback” button), the plugin sends only what you typed — plus a Cloudflare Turnstile bot-check token — to `https://api.geekstash.dev` for the OmniChat product. Nothing is sent unless you submit a form.
-
-Uninstalling the plugin (not merely disabling it) may open an optional in-app feedback form. The first-install welcome and update changelog modals stay local — they do not send data.
+The first-install welcome and update changelog modals stay local (aside from fetching public GitHub release notes for your installed version). Bug reports and feature requests open [GitHub Issues](https://github.com/THANSHEER/obsidian-omnichat/issues) in your browser only when you choose to file one.
 
 ## What OmniChat stores locally
 

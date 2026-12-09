@@ -344,7 +344,9 @@
 	display: flex;
 	align-items: center;
 	gap: 14px;
+	padding-bottom: 14px;
 	margin-bottom: 14px;
+	border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .oc-update-logo-wrap {
@@ -357,7 +359,7 @@
 .oc-update-title-col {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 6px;
 	min-width: 0;
 }
 
@@ -371,7 +373,7 @@
 .oc-update-meta-row {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 8px;
 	flex-wrap: wrap;
 }
 
@@ -379,11 +381,17 @@
 	display: inline-flex;
 	align-items: center;
 	font-size: var(--font-ui-smaller, 11px);
-	color: var(--text-muted);
-	background: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
+	font-weight: 500;
+	color: var(--interactive-accent);
+	background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 28%, transparent);
 	border-radius: var(--oc-radius-sm);
 	padding: 2px 8px;
+}
+
+.oc-update-date-badge {
+	font-size: var(--font-ui-smaller, 11px);
+	color: var(--text-muted);
 }
 
 .oc-update-gh-link {
@@ -394,12 +402,31 @@
 	background: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--oc-radius-md);
-	padding: 14px 16px;
-	max-height: 300px;
+	padding: 16px 18px;
+	max-height: 320px;
 	overflow-y: auto;
 	margin-bottom: 14px;
 	font-size: var(--font-ui-small);
-	line-height: 1.55;
+	line-height: 1.6;
+}
+
+.oc-update-support-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 14px;
+	border-radius: var(--oc-radius-md);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	margin-bottom: 14px;
+	text-align: center;
+}
+
+.oc-update-support-lead {
+	font-size: var(--font-ui-small);
+	font-weight: 500;
+	color: var(--text-muted);
 }
 
 .oc-update-notes h1,
@@ -808,16 +835,23 @@ a.oc-uninstall-feedback-link:hover {
 /* ── Update modal — sizing & multi-button actions row ────── */
 
 .oc-update-modal {
-	width: min(540px, calc(100vw - 32px));
+	width: min(560px, calc(100vw - 32px));
 	max-height: 86vh;
 	overflow-y: auto;
 }
 
 .oc-update-actions {
 	flex-wrap: wrap;
-	gap: 6px;
-	justify-content: flex-end;
+	gap: 8px;
+	justify-content: space-between;
+	align-items: center;
 	margin-top: 16px;
+}
+
+.oc-update-actions-left {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
 }
 
 /* ── Sibling plugins showcase ("See other plugins") ────────── */
@@ -1918,17 +1952,24 @@ a.oc-uninstall-feedback-link:hover {
 	transform: translateY(0) scale(0.97);
 }
 
-.oc-kofi-icon {
-	flex-shrink: 0;
-	display: block;
+.oc-support-bmc-img-link {
+	display: inline-flex;
+	align-items: center;
+	border-radius: 8px;
+	transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.18s ease;
+	text-decoration: none;
 }
 
-/* GitHub Sponsors — pink heart icon */
-.oc-support-banner .oc-support-github-btn svg,
-.oc-support-github-btn svg {
-	color: #ea4aaa;
-	fill: #ea4aaa;
-	flex-shrink: 0;
+.oc-support-bmc-img-link:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+}
+
+.oc-support-bmc-img {
+	display: block;
+	height: 36px;
+	width: auto;
+	border-radius: 8px;
 }
 
 /* ── Banner divider ─────────────────────────────────────── */
