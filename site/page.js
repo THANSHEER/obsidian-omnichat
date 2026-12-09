@@ -29,7 +29,6 @@ function picture(src, alt, srcset, sizes) {
 
 function chapters(p) {
   if (!p.chapters?.length) return '';
-  const total = String(p.chapters.length).padStart(2, '0');
   const items = p.chapters.map((c, i) => {
     const n = String(i + 1).padStart(2, '0');
     const art = c.image
