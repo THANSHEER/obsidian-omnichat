@@ -1,13 +1,18 @@
 import { describe, it, expect } from "vitest";
 import { stripAnsiCodes, getAugmentedPath, findExecutable, buildCliArgs, parseClaudeStreamJsonLine } from "../services/AgentCliService";
+import { parseMcpServersRecord } from "../services/McpConfigService";
 import { AGENT_ENGINES, type AgentEngineKey } from "../types/agent";
 
 describe("Agent types & registry", () => {
 	it("has all expected engines registered", () => {
 		const expectedKeys: AgentEngineKey[] = [
 			"claude-cli",
-			"antigravity-cli",
 			"codex-cli",
+			"antigravity-cli",
+			"opencode-cli",
+			"pi-cli",
+			"grok-cli",
+			"deepseek-cli",
 			"anthropic-api",
 			"openai-api",
 			"ollama",
@@ -103,7 +108,7 @@ describe("AgentCliService utilities", () => {
 		});
 
 		it("passes custom args and prompt directly for other engines", () => {
-			const args = buildCliArgs("codex-cli", "Generate script", {
+			const args = buildCliArgs("custom-cli", "Generate script", {
 				cliCustomArgs: "--temp 0.2",
 			});
 			expect(args).not.toContain("-p");
@@ -160,6 +165,65 @@ describe("AgentCliService utilities", () => {
 		it("falls back to raw text for non-JSON lines", () => {
 			const parsed = parseClaudeStreamJsonLine("Plain CLI output");
 			expect(parsed.textDeltas).toEqual(["Plain CLI output"]);
+		});
+
+		it("passes --model, --permission-mode plan, --resume, and --mcp-config for claude-cli", () => {
+			const args = buildCliArgs("claude-cli", "Plan refactor", {
+				model: "sonnet",
+				workflowMode: "plan",
+				mcpConfigPath: "/tmp/mcp.json",
+				cliSessionId: "sess_123",
+				dangerouslySkipPermissions: true,
+			});
+			expect(args).toContain("--resume");
+			expect(args).toContain("sess_123");
+			expect(args).toContain("--model");
+			expect(args).toContain("sonnet");
+			expect(args).toContain("--permission-mode");
+			expect(args).toContain("plan");
+			expect(args).toContain("--mcp-config");
+			expect(args).toContain("/tmp/mcp.json");
+			expect(args).not.toContain("--dangerously-skip-permissions");
+			expect(args.slice(-2)).toEqual(["-p", "Plan refactor"]);
+		});
+
+		it("extracts session_id from stream-json lines", () => {
+			const parsed = parseClaudeStreamJsonLine(JSON.stringify({ type: "system", session_id: "sid_abc" }));
+			expect(parsed.sessionId).toBe("sid_abc");
+		});
+
+		it("builds codex exec and opencode run args with model, sandbox, and images", () => {
+			const codexArgs = buildCliArgs("codex-cli", "Hello", {
+				model: "o3",
+				workflowMode: "ask",
+				imagePaths: ["/tmp/img.png"],
+			});
+			expect(codexArgs).toEqual(["exec", "--model", "o3", "--sandbox", "read-only", "--image", "/tmp/img.png", "Hello"]);
+
+			const codexResume = buildCliArgs("codex-cli", "Follow up", {
+				cliSessionId: "codex_1",
+				dangerouslySkipPermissions: true,
+			});
+			expect(codexResume).toEqual(["exec", "resume", "codex_1", "--full-auto", "Follow up"]);
+
+			const openCodeArgs = buildCliArgs("opencode-cli", "Hello", { model: "gpt-4.1" });
+			expect(openCodeArgs).toEqual(["run", "--model", "gpt-4.1", "Hello"]);
+		});
+	});
+
+	describe("McpConfigService", () => {
+		it("parses mcpServers wrapper and flat server maps", () => {
+			const wrapped = parseMcpServersRecord(JSON.stringify({
+				mcpServers: {
+					obsidian: { command: "npx", args: ["-y", "mcp-obsidian"] },
+				},
+			}));
+			expect(Object.keys(wrapped)).toEqual(["obsidian"]);
+
+			const flat = parseMcpServersRecord(JSON.stringify({
+				github: { url: "https://api.githubcopilot.com/mcp/" },
+			}));
+			expect(Object.keys(flat)).toEqual(["github"]);
 		});
 	});
 });

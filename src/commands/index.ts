@@ -125,6 +125,12 @@ export function registerCommands(plugin: AIChatPlugin): void {
 	});
 
 	plugin.addCommand({
+		id: "toggle-agent-zen-mode",
+		name: t("cmd.toggleAgentZenMode"),
+		callback: () => void plugin.toggleAgentZenMode(),
+	});
+
+	plugin.addCommand({
 		id: "show-release-notes",
 		name: t("cmd.showReleaseNotes"),
 		callback: () => void plugin.showReleaseNotesModal(),

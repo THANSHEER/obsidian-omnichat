@@ -1,4 +1,4 @@
-import type { AgentEngineKey, AgentMessage } from "./agent";
+import type { AgentEngineKey, AgentMessage, AgentWorkflowMode } from "./agent";
 
 export interface ChatSession {
 	id: string;
@@ -6,6 +6,9 @@ export interface ChatSession {
 	createdAt: number;
 	updatedAt: number;
 	engine: AgentEngineKey;
+	mode?: AgentWorkflowMode;
+	model?: string;
+	cliSessionId?: string;
 	messages: AgentMessage[];
 	askVaultEnabled?: boolean;
 }

@@ -1,7 +1,8 @@
 import type { App } from "obsidian";
 import { FileSystemAdapter } from "obsidian";
-import type { AgentEngineKey, CliDetectionResult } from "../types/agent";
+import type { AgentEngineKey, AgentWorkflowMode, CliDetectionResult } from "../types/agent";
 import type { DockSettings } from "../settings";
+import { resolveMcpConfigPath } from "./McpConfigService";
 
 interface NodeChildProcessModule {
 	spawn: (
@@ -58,6 +59,8 @@ interface NodeChildProcess {
 interface NodeFsModule {
 	existsSync: (path: string) => boolean;
 	statSync: (path: string) => { isFile: () => boolean };
+	writeFileSync?: (path: string, data: Uint8Array) => void;
+	unlinkSync?: (path: string) => void;
 }
 
 interface NodePathModule {
@@ -68,6 +71,7 @@ interface NodePathModule {
 interface NodeOsModule {
 	homedir: () => string;
 	platform: () => string;
+	tmpdir?: () => string;
 }
 
 function getNodeRequire<T>(moduleName: string): T | null {
@@ -328,9 +332,14 @@ export interface CliExecutionOptions {
 	settings: DockSettings;
 	engine: AgentEngineKey;
 	prompt: string;
+	model?: string;
+	workflowMode?: AgentWorkflowMode;
+	cliSessionId?: string;
+	imageAttachments?: { name: string; dataUrl: string }[];
 	onChunk: (text: string) => void;
 	onThoughtChunk?: (text: string) => void;
 	onToolEvent?: (event: CliToolEvent) => void;
+	onSessionId?: (sessionId: string) => void;
 	onStderr?: (text: string) => void;
 	onDone: (fullText: string) => void;
 	onError: (err: string) => void;
@@ -346,6 +355,7 @@ export interface ParsedCliStreamResult {
 	thoughtDeltas: string[];
 	toolEvents: CliToolEvent[];
 	finalResult?: string;
+	sessionId?: string;
 }
 
 /**
@@ -368,6 +378,9 @@ export function parseClaudeStreamJsonLine(line: string): ParsedCliStreamResult {
 	try {
 		const obj = JSON.parse(trimmed) as Record<string, unknown>;
 		const type = obj.type;
+		if (typeof obj.session_id === "string" && obj.session_id) {
+			result.sessionId = obj.session_id;
+		}
 
 		if (type === "assistant" && obj.message && typeof obj.message === "object") {
 			const msg = obj.message as { content?: unknown[] };
@@ -432,6 +445,32 @@ export function parseClaudeStreamJsonLine(line: string): ParsedCliStreamResult {
 	return result;
 }
 
+const CLI_ENGINE_BINARIES: Partial<Record<AgentEngineKey, { bin: string; pathKey: keyof DockSettings }>> = {
+	"claude-cli": { bin: "claude", pathKey: "claudeCliPath" },
+	"antigravity-cli": { bin: "agy", pathKey: "antigravityCliPath" },
+	"codex-cli": { bin: "codex", pathKey: "codexCliPath" },
+	"opencode-cli": { bin: "opencode", pathKey: "opencodeCliPath" },
+	"pi-cli": { bin: "pi", pathKey: "piCliPath" },
+	"grok-cli": { bin: "grok", pathKey: "grokCliPath" },
+	"deepseek-cli": { bin: "deepseek", pathKey: "deepseekCliPath" },
+};
+
+/** Resolve binary name and configured custom path for a CLI engine. */
+export function resolveCliEngineBinary(
+	engine: AgentEngineKey,
+	settings: DockSettings,
+): { binName: string; customPath: string } {
+	const mapped = CLI_ENGINE_BINARIES[engine];
+	if (mapped) {
+		const val = settings[mapped.pathKey];
+		return {
+			binName: mapped.bin,
+			customPath: typeof val === "string" ? val : "",
+		};
+	}
+	return { binName: "claude", customPath: settings.claudeCliPath };
+}
+
 /**
  * Construct CLI process arguments for a given engine and user prompt.
  * Ensures flags like `--output-format` appear before `-p`, and `-p` is immediately followed by the prompt.
@@ -443,6 +482,11 @@ export function buildCliArgs(
 		dangerouslySkipPermissions?: boolean;
 		cliCustomArgs?: string;
 		outputFormat?: "text" | "stream-json";
+		model?: string;
+		workflowMode?: AgentWorkflowMode;
+		mcpConfigPath?: string;
+		cliSessionId?: string;
+		imagePaths?: string[];
 	} = {},
 ): string[] {
 	const args: string[] = [];
@@ -453,8 +497,19 @@ export function buildCliArgs(
 		if (fmt === "stream-json") {
 			args.push("--verbose");
 		}
-		if (options.dangerouslySkipPermissions) {
+		if (options.cliSessionId?.trim() && engine === "claude-cli") {
+			args.push("--resume", options.cliSessionId.trim());
+		}
+		if (options.model?.trim()) {
+			args.push("--model", options.model.trim());
+		}
+		if (options.workflowMode === "plan" && engine === "claude-cli") {
+			args.push("--permission-mode", "plan");
+		} else if (options.dangerouslySkipPermissions && options.workflowMode !== "ask") {
 			args.push("--dangerously-skip-permissions");
+		}
+		if (options.mcpConfigPath && engine === "claude-cli") {
+			args.push("--mcp-config", options.mcpConfigPath);
 		}
 		if (options.cliCustomArgs?.trim()) {
 			const extra = options.cliCustomArgs.trim().split(/\s+/);
@@ -462,7 +517,43 @@ export function buildCliArgs(
 		}
 		// Pass prompt attached to -p so -p does not consume other flags
 		args.push("-p", prompt);
+	} else if (engine === "codex-cli") {
+		args.push("exec");
+		if (options.cliSessionId?.trim()) {
+			args.push("resume", options.cliSessionId.trim());
+		}
+		if (options.model?.trim()) {
+			args.push("--model", options.model.trim());
+		}
+		if (options.workflowMode === "ask" || options.workflowMode === "plan") {
+			args.push("--sandbox", "read-only");
+		} else if (options.dangerouslySkipPermissions) {
+			args.push("--full-auto");
+		}
+		if (options.imagePaths && options.imagePaths.length > 0) {
+			for (const imgPath of options.imagePaths) {
+				args.push("--image", imgPath);
+			}
+		}
+		if (options.cliCustomArgs?.trim()) {
+			const extra = options.cliCustomArgs.trim().split(/\s+/);
+			args.push(...extra);
+		}
+		args.push(prompt);
+	} else if (engine === "opencode-cli") {
+		args.push("run");
+		if (options.model?.trim()) {
+			args.push("--model", options.model.trim());
+		}
+		if (options.cliCustomArgs?.trim()) {
+			const extra = options.cliCustomArgs.trim().split(/\s+/);
+			args.push(...extra);
+		}
+		args.push(prompt);
 	} else {
+		if (options.model?.trim() && (engine === "grok-cli" || engine === "deepseek-cli")) {
+			args.push("--model", options.model.trim());
+		}
 		if (options.cliCustomArgs?.trim()) {
 			const extra = options.cliCustomArgs.trim().split(/\s+/);
 			args.push(...extra);
@@ -473,9 +564,69 @@ export function buildCliArgs(
 	return args;
 }
 
+/** Write attached image data URLs to temporary files so CLI agents can read them. */
+function persistTempImages(images?: { name: string; dataUrl: string }[]): string[] {
+	if (!images || images.length === 0) return [];
+	const fs = getNodeRequire<NodeFsModule>("fs");
+	const path = getNodeRequire<NodePathModule>("path");
+	const os = getNodeRequire<NodeOsModule>("os");
+	if (!fs?.writeFileSync || !path || !os?.tmpdir) return [];
+
+	const savedPaths: string[] = [];
+	const tmpDir = os.tmpdir();
+	for (let i = 0; i < images.length; i++) {
+		const img = images[i];
+		if (!img?.dataUrl) continue;
+		const match = /^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/.exec(img.dataUrl);
+		if (!match) continue;
+		const ext = (match[1] ?? "png").replace(/[^a-zA-Z0-9]/g, "") || "png";
+		const b64 = match[2] ?? "";
+		try {
+			const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+			const safeBase = img.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.[^.]+$/, "") || "image";
+			const outPath = path.join(tmpDir, `omnichat-${Date.now()}-${i}-${safeBase}.${ext}`);
+			fs.writeFileSync(outPath, bin);
+			savedPaths.push(outPath);
+		} catch {
+			// Skip invalid image
+		}
+	}
+	return savedPaths;
+}
+
+/** Remove temporary image files created for a CLI invocation. */
+function cleanupTempImages(paths: string[]): void {
+	if (paths.length === 0) return;
+	const fs = getNodeRequire<NodeFsModule>("fs");
+	if (!fs?.unlinkSync) return;
+	for (const p of paths) {
+		try {
+			if (fs.existsSync(p)) fs.unlinkSync(p);
+		} catch {
+			// Best-effort cleanup
+		}
+	}
+}
+
 /** Execute an agent CLI command with streaming output. */
 export function executeCliPrompt(options: CliExecutionOptions): CliExecutionHandle {
-	const { app, settings, engine, prompt, onChunk, onThoughtChunk, onToolEvent, onStderr, onDone, onError } = options;
+	const {
+		app,
+		settings,
+		engine,
+		prompt,
+		model,
+		workflowMode,
+		cliSessionId,
+		imageAttachments,
+		onChunk,
+		onThoughtChunk,
+		onToolEvent,
+		onSessionId,
+		onStderr,
+		onDone,
+		onError,
+	} = options;
 
 	if (!isDesktopNodeAvailable()) {
 		onError("CLI engines are only supported on Obsidian desktop.");
@@ -492,16 +643,7 @@ export function executeCliPrompt(options: CliExecutionOptions): CliExecutionHand
 	let customPath = "";
 	let leadingCustomArgs: string[] = [];
 
-	if (engine === "claude-cli") {
-		binName = "claude";
-		customPath = settings.claudeCliPath;
-	} else if (engine === "antigravity-cli") {
-		binName = "agy";
-		customPath = settings.antigravityCliPath;
-	} else if (engine === "codex-cli") {
-		binName = "codex";
-		customPath = settings.codexCliPath;
-	} else if (engine === "custom-cli") {
+	if (engine === "custom-cli") {
 		const parts = settings.customCliCommand.trim().split(/\s+/).filter(Boolean);
 		if (parts.length === 0) {
 			onError("Custom CLI command is empty. Please configure it in OmniChat settings under Agent CLI & API.");
@@ -510,6 +652,10 @@ export function executeCliPrompt(options: CliExecutionOptions): CliExecutionHand
 		binName = parts[0] ?? "";
 		leadingCustomArgs = parts.slice(1);
 		customPath = "";
+	} else {
+		const resolved = resolveCliEngineBinary(engine, settings);
+		binName = resolved.binName;
+		customPath = resolved.customPath;
 	}
 
 	const resolvedBin = findExecutable(binName, customPath);
@@ -520,13 +666,31 @@ export function executeCliPrompt(options: CliExecutionOptions): CliExecutionHand
 		return { kill: () => {}, write: () => {} };
 	}
 
+	const tempImagePaths = persistTempImages(imageAttachments);
+	let effectivePrompt = prompt;
+	if (tempImagePaths.length > 0) {
+		const imgRefs = tempImagePaths.map((p) => `- ${p}`).join("\n");
+		effectivePrompt = `Attached images (saved locally for inspection):\n${imgRefs}\n\n${effectivePrompt}`;
+	}
+	if (workflowMode === "ask") {
+		effectivePrompt = `[Mode: Ask — Answer the user's question and explain clearly without modifying vault files.]\n\n${effectivePrompt}`;
+	} else if (workflowMode === "plan" && engine !== "claude-cli") {
+		effectivePrompt = `[Mode: Plan — Propose a step-by-step plan first without modifying vault files.]\n\n${effectivePrompt}`;
+	}
+
+	const mcpConfigPath = resolveMcpConfigPath(app, settings) ?? undefined;
 	const useStreamJson =
 		engine === "claude-cli" && !settings.cliCustomArgs?.includes("--output-format");
 	const args = [
 		...leadingCustomArgs,
-		...buildCliArgs(engine, prompt, {
+		...buildCliArgs(engine, effectivePrompt, {
 			...settings,
 			outputFormat: useStreamJson ? "stream-json" : "text",
+			model: model ?? settings.agentModelOverrides?.[engine],
+			workflowMode,
+			mcpConfigPath,
+			cliSessionId,
+			imagePaths: tempImagePaths,
 		}),
 	];
 
@@ -558,6 +722,9 @@ export function executeCliPrompt(options: CliExecutionOptions): CliExecutionHand
 
 	const handleStreamJsonLine = (line: string) => {
 		const parsed = parseClaudeStreamJsonLine(line);
+		if (parsed.sessionId) {
+			onSessionId?.(parsed.sessionId);
+		}
 		for (const thought of parsed.thoughtDeltas) {
 			onThoughtChunk?.(thought);
 		}
@@ -604,6 +771,7 @@ export function executeCliPrompt(options: CliExecutionOptions): CliExecutionHand
 		});
 
 		proc.on("close", (code: unknown) => {
+			cleanupTempImages(tempImagePaths);
 			if (useStreamJson && stdoutBuffer.trim()) {
 				handleStreamJsonLine(stdoutBuffer);
 				stdoutBuffer = "";
@@ -616,6 +784,7 @@ export function executeCliPrompt(options: CliExecutionOptions): CliExecutionHand
 		});
 
 		proc.on("error", (err: unknown) => {
+			cleanupTempImages(tempImagePaths);
 			const msg = err instanceof Error ? err.message : String(err);
 			onError(`Failed to execute "${binName}": ${msg}`);
 		});
@@ -648,6 +817,7 @@ export function executeCliPrompt(options: CliExecutionOptions): CliExecutionHand
 			},
 		};
 	} catch (e) {
+		cleanupTempImages(tempImagePaths);
 		const msg = e instanceof Error ? e.message : String(e);
 		onError(`Failed to launch process: ${msg}`);
 		return { kill: () => {}, write: () => {} };

@@ -72,6 +72,7 @@ export class AIChatView extends ItemView {
 	// ── DOM refs ──────────────────────────────────────────────
 	private appEl:        HTMLElement      | null = null;
 	private headerEl:     HTMLElement      | null = null;
+	private contextBarEl: HTMLElement      | null = null;
 	private hostEl:       HTMLElement      | null = null;
 	private fallbackEl:   HTMLElement      | null = null;
 	private browserShellEl: HTMLElement    | null = null;
@@ -176,6 +177,11 @@ export class AIChatView extends ItemView {
 		this.applyModeUI();
 	}
 
+	public toggleAgentZenMode(): void {
+		this.setMode("agent");
+		this.agentChat?.toggleZenMode();
+	}
+
 	public applyModeUI(): void {
 		if (this.browserModeBtnEl) {
 			if (this.currentMode === "browser") this.browserModeBtnEl.addClass("is-active");
@@ -192,6 +198,10 @@ export class AIChatView extends ItemView {
 
 		if (this.currentMode === "agent") {
 			this.browserShellEl?.hide();
+			this.contextBarEl?.hide();
+			this.svcSelectWrapEl?.hide();
+			this.svcDotEl?.hide();
+			this.reloadBtnEl?.hide();
 			this.nativeUiShellEl?.show();
 			this.pipEl?.hide();
 			this.backBtnEl?.hide();
@@ -202,6 +212,9 @@ export class AIChatView extends ItemView {
 			this.updateServiceDot();
 			this.agentChat?.reload();
 		} else {
+			this.contextBarEl?.show();
+			this.svcSelectWrapEl?.show();
+			this.svcDotEl?.show();
 			const isOllama = getServiceKey(this.activeUrl) === "ollama";
 			if (isOllama) {
 				this.browserShellEl?.hide();
@@ -488,6 +501,7 @@ export class AIChatView extends ItemView {
 	private buildContextBar(): void {
 		const s   = this.plugin.settings;
 		const bar = this.headerEl!.createDiv({ cls: "vc-context-bar" });
+		this.contextBarEl = bar;
 
 		// ── Left: action buttons ───────────────────────────────
 		const actions = bar.createDiv({ cls: "vc-ctx-actions" });
@@ -546,7 +560,7 @@ export class AIChatView extends ItemView {
 	}
 
 	private nullRefs(): void {
-		this.appEl = null; this.headerEl = null; this.hostEl = null;
+		this.appEl = null; this.headerEl = null; this.contextBarEl = null; this.hostEl = null;
 		this.fallbackEl = null; this.loadingEl = null; this.loadingLabelEl = null;
 		this.svcDotEl = null; this.svcSelectEl = null;
 		this.pipEl = null; this.backBtnEl = null; this.forwardBtnEl = null;
