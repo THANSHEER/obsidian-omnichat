@@ -1270,7 +1270,7 @@ export class AgentChatUI {
 
 		const meta = AGENT_ENGINES.find((e) => e.key === this.activeEngine);
 		if (meta?.type === "cli") {
-			let bin = meta.defaultCommand || "claude";
+			let bin: string;
 			let custom = "";
 			if (this.activeEngine === "custom-cli") {
 				bin = this.plugin.settings.customCliCommand.trim().split(/\s+/)[0] ?? "";
