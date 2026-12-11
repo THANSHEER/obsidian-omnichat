@@ -1,6 +1,18 @@
+export interface ApiChatImage {
+	dataUrl: string;
+	mimeType?: string;
+}
+
 export interface ApiChatMessage {
 	role: "user" | "assistant" | "system";
 	content: string;
+	images?: ApiChatImage[];
+}
+
+function splitDataUrl(dataUrl: string, fallbackMime = "image/png"): { mimeType: string; base64: string } | null {
+	const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl);
+	if (!match) return null;
+	return { mimeType: match[1] || fallbackMime, base64: match[2] || "" };
 }
 
 export interface StreamApiOptions {
@@ -45,10 +57,30 @@ export async function streamAnthropic(options: AnthropicStreamOptions): Promise<
 			model: model || "claude-3-7-sonnet-latest",
 			max_tokens: 4096,
 			stream: true,
-			messages: messages.map((m) => ({
-				role: m.role === "system" ? "user" : m.role,
-				content: m.content,
-			})),
+			messages: messages.map((m) => {
+				if (m.images && m.images.length > 0 && m.role === "user") {
+					const blocks: Record<string, unknown>[] = [];
+					for (const img of m.images) {
+						const parsed = splitDataUrl(img.dataUrl, img.mimeType);
+						if (parsed) {
+							blocks.push({
+								type: "image",
+								source: {
+									type: "base64",
+									media_type: parsed.mimeType,
+									data: parsed.base64,
+								},
+							});
+						}
+					}
+					blocks.push({ type: "text", text: m.content });
+					return { role: "user", content: blocks };
+				}
+				return {
+					role: m.role === "system" ? "user" : m.role,
+					content: m.content,
+				};
+			}),
 		};
 
 		if (systemPrompt?.trim()) {
@@ -140,12 +172,23 @@ export async function streamOpenAI(options: OpenAIStreamOptions): Promise<void> 
 	const targetBase = (baseUrl?.trim() || "https://api.openai.com/v1").replace(/\/$/, "");
 
 	try {
-		const formattedMessages: { role: string; content: string }[] = [];
+		const formattedMessages: { role: string; content: string | Record<string, unknown>[] }[] = [];
 		if (systemPrompt?.trim()) {
 			formattedMessages.push({ role: "system", content: systemPrompt.trim() });
 		}
 		for (const m of messages) {
-			formattedMessages.push({ role: m.role, content: m.content });
+			if (m.images && m.images.length > 0 && m.role === "user") {
+				const parts: Record<string, unknown>[] = [
+					{ type: "text", text: m.content },
+					...m.images.map((img) => ({
+						type: "image_url",
+						image_url: { url: img.dataUrl },
+					})),
+				];
+				formattedMessages.push({ role: "user", content: parts });
+			} else {
+				formattedMessages.push({ role: m.role, content: m.content });
+			}
 		}
 
 		const headers: Record<string, string> = {
@@ -240,7 +283,14 @@ export async function streamOllama(options: OllamaStreamOptions): Promise<void> 
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				model,
-				messages: messages.map((m) => ({ role: m.role, content: m.content })),
+				messages: messages.map((m) => {
+					const imgs = (m.images ?? [])
+						.map((img) => splitDataUrl(img.dataUrl, img.mimeType)?.base64)
+						.filter((b): b is string => Boolean(b));
+					return imgs.length > 0
+						? { role: m.role, content: m.content, images: imgs }
+						: { role: m.role, content: m.content };
+				}),
 				stream: true,
 			}),
 			signal,

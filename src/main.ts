@@ -204,6 +204,14 @@ export default class AIChatPlugin extends Plugin {
 		}
 	}
 
+	async toggleAgentZenMode(): Promise<void> {
+		await this.activateView();
+		const leaf = this.app.workspace.getLeavesOfType(AI_CHAT_VIEW_TYPE)[0];
+		if (leaf?.view instanceof AIChatView) {
+			leaf.view.toggleAgentZenMode();
+		}
+	}
+
 	async openService(key: ServiceKey): Promise<void> {
 		await this.setWebAppUrl(SERVICE_URLS[key]);
 		await this.activateView();
@@ -325,10 +333,6 @@ export default class AIChatPlugin extends Plugin {
 		const loaded = ((await this.loadData()) ?? {}) as Partial<DockSettings>;
 		this.isFirstInstall = Object.keys(loaded).length === 0;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
-
-		// Migration: drop the removed `defaultService` field. Its value only ever
-		// mirrored webAppUrl, which remains the single source of truth.
-		delete (this.settings as Partial<DockSettings> & { defaultService?: unknown }).defaultService;
 
 		// Defensive normalization for hand-edited or partially-corrupt data.json.
 		if (!Array.isArray(this.settings.contextItems))    this.settings.contextItems    = [];

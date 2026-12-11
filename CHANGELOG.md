@@ -2,6 +2,31 @@
 
 All notable changes to OmniChat are documented in this file.
 
+## [1.9.0] - 2026-12-11
+
+### v1.9.0 - Minimal Copilot-Style Full-Vault Agent Workspace
+
+Transforms OmniChat's native Agent mode into a clean, minimal, GitHub Copilot Chat-style full-vault agentic workspace with multi-CLI harness support, workflow modes, inline word-level diff previews, `@`-mentions, image attachments, MCP server support, and Zen Mode.
+
+### New Features & Improvements
+
+- **Minimal Copilot-Style Agent UI & Zen Mode**:
+  - Redesigned `AgentChatUI` (`src/views/AgentChatUI.ts`) with borderless assistant responses, a unified bottom composer card, and hid redundant top browser chrome (`vc-context-bar`, duplicate service selector) in Agent mode (`src/views/AIChatView.ts`).
+  - Added full-viewport distraction-free **Zen Mode** (`Toggle agent Zen mode` command and header toggle, `Esc` to exit).
+  - Added auto-updating dismissible `Current: <note>` context chip and clean **Retry** action on assistant messages.
+- **Multi-Agent CLI Harnesses, Workflow Modes & Model Switching**:
+  - Added first-class presets for `opencode-cli` (`opencode`), `pi-cli` (`pi`), `grok-cli` (`grok`), and `deepseek-cli` (`deepseek`) alongside `claude-cli`, `codex-cli`, `antigravity-cli`, `anthropic-api`, `openai-api`, `ollama`, and `custom-cli`.
+  - Added `Agent`, `Plan`, and `Ask` workflow modes and per-engine model selectors directly in the bottom composer.
+  - Added multi-turn CLI session continuity (`--resume` / `codex exec resume`), proper `codex exec` / `opencode run` subcommands, and updated Settings auto-detect scan to check all 7 CLI binaries.
+- **Seamless Note Integration, Diffs, Images & MCP**:
+  - Added `@`-mention autocomplete for `@vault`, vault files, and folders, plus `/` slash commands (`/agent`, `/plan`, `/ask`, `/vault`, `/new`, `/clear`, `/compact`, `/mcp`, `/zen`).
+  - Added clipboard/drag-and-drop/picker image attachments for both CLI agents (with automatic temp file cleanup) and multimodal direct APIs (`streamAnthropic`, `streamOpenAI`, `streamOllama`).
+  - Added word-level diff previews (`src/utils/wordDiff.ts`) on file-edit tool cards with **Open** and **Revert** actions.
+  - Added Model Context Protocol (MCP) discovery (`.mcp.json` + settings) via `McpConfigService` and an interactive `McpServersModal`.
+- **Codebase Cleanup**:
+  - Removed dead `src/views/OllamaChatUI.ts`, unused `agent.ollama.*` i18n keys, legacy `defaultService` migration shim, and ~400+ lines of dead `.ollama-*` and old `.agent-*` CSS rules.
+  - Added `chats.json` to `.gitignore`.
+
 ## [1.8.4] - 2026-12-09
 
 ### v1.8.4 - GitHub Issues, GitHub Pages Site & Post-Update Changelog UI

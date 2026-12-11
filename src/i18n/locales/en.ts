@@ -51,6 +51,7 @@ export const en = {
 	"cmd.openAgentMode": "Switch OmniChat to Agent / CLI mode",
 	"cmd.viewWhatsNew": "View release notes (What's new)",
 	"cmd.showReleaseNotes": "Show release notes",
+	"cmd.toggleAgentZenMode": "Toggle agent Zen mode",
 	"cmd.notice.selectTextFirst": "Select some text first.",
 	"cmd.notice.noTemplates": "No prompt templates configured — add one in settings.",
 	"cmd.notice.sendSelectionDisabled": "Send selected text is disabled — enable it in OmniChat settings.",
@@ -184,14 +185,6 @@ export const en = {
 	"agent.notice.saveNoteFailed": "Failed to save note: {error}",
 	"agent.notice.permAutoApprove": "CLI auto-approve enabled (--dangerously-skip-permissions).",
 	"agent.notice.permSafe": "CLI safe permission mode enabled.",
-	"agent.ollama.localTitle": "Ollama Local",
-	"agent.ollama.noModels": "No models found",
-	"agent.ollama.welcomeTitle": "Welcome to local AI",
-	"agent.ollama.welcomeSubtitle": "Fully private, running right on your machine.",
-	"agent.ollama.poweredBy": "Powered by Ollama API at ",
-	"agent.ollama.notRunning": "Ollama not running?",
-	"agent.ollama.noModelSelected": "No model selected or Ollama is not running.",
-	"agent.ollama.error": "Error connecting to Ollama: {error}",
 
 	// ── Settings Tabs & Sections ──────────────────────────────
 	"settings.tab.general": "General",

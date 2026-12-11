@@ -58,6 +58,7 @@ export const zhCN: LocaleDict = {
 	"cmd.openAgentMode": "将 OmniChat 切换为 Agent / CLI 模式",
 	"cmd.viewWhatsNew": "查看更新日志（新特性）",
 	"cmd.showReleaseNotes": "查看更新日志",
+	"cmd.toggleAgentZenMode": "切换智能体禅模式",
 	"cmd.notice.selectTextFirst": "请先选择一些文本。",
 	"cmd.notice.noTemplates": "未配置提示词模板——请在设置中添加一个。",
 	"cmd.notice.sendSelectionDisabled": "“发送选中文本”功能已禁用——请在 OmniChat 设置中启用。",
@@ -191,14 +192,6 @@ export const zhCN: LocaleDict = {
 	"agent.notice.saveNoteFailed": "保存笔记失败：{error}",
 	"agent.notice.permAutoApprove": "已开启 CLI 自动批准权限（--dangerously-skip-permissions）。",
 	"agent.notice.permSafe": "已开启 CLI 安全权限模式。",
-	"agent.ollama.localTitle": "本地 Ollama",
-	"agent.ollama.noModels": "未找到模型",
-	"agent.ollama.welcomeTitle": "欢迎使用本地 AI",
-	"agent.ollama.welcomeSubtitle": "完全私密，直接在您的本地设备运行。",
-	"agent.ollama.poweredBy": "由 Ollama API 提供支持：",
-	"agent.ollama.notRunning": "Ollama 未运行？",
-	"agent.ollama.noModelSelected": "未选择模型或 Ollama 未运行。",
-	"agent.ollama.error": "连接 Ollama 出错：{error}",
 
 	// ── Settings Tabs & Sections ──────────────────────────────
 	"settings.tab.general": "常规",

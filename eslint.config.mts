@@ -27,8 +27,9 @@ const SENTENCE_CASE_BRANDS = [
 	// AI services, agents and browsers
 	"ChatGPT", "Claude", "Claude Code", "Antigravity", "Codex", "DeepSeek", "Perplexity", "Gemini", "Grok",
 	"Copilot", "Manus AI", "Kimi", "Google", "xAI", "OmniChat", "Chrome", "Ollama", "OpenAI", "Anthropic",
+	"OpenCode", "Pi", "MCP", "Zen", "Sonnet", "Opus", "Haiku", "Inflection",
 	"GPT-4o", "Groq", "LM Studio",
-	"API", "CLI", "GUI",
+	"API", "CLI", "GUI", "JSON", "PATH", "TODOs",
 	// Sibling plugins & tools
 	"Mermaid Flow", "NoteFlare", "WYSIWYG",
 	// Donation / Sponsor brands

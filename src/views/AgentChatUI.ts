@@ -1,12 +1,59 @@
-import { Component, MarkdownRenderer, MarkdownView, Notice, setIcon, TFile } from "obsidian";
+import {
+	Component,
+	MarkdownRenderer,
+	MarkdownView,
+	Menu,
+	Notice,
+	setIcon,
+	TFile,
+	TFolder,
+} from "obsidian";
 import type AIChatPlugin from "../main";
-import { AGENT_ENGINES, type AgentEngineKey, type AgentMessage } from "../types/agent";
-import { executeCliPrompt, type CliExecutionHandle, type CliToolEvent, getCliWorkingDirectory, detectCli } from "../services/AgentCliService";
-import { streamAnthropic, streamOpenAI, streamOllama, fetchOllamaModels } from "../services/AgentApiService";
+import {
+	AGENT_ENGINES,
+	type AgentAttachment,
+	type AgentEngineKey,
+	type AgentMessage,
+	type AgentWorkflowMode,
+} from "../types/agent";
+import {
+	detectCli,
+	executeCliPrompt,
+	getCliWorkingDirectory,
+	resolveCliEngineBinary,
+	type CliExecutionHandle,
+	type CliToolEvent,
+} from "../services/AgentCliService";
+import { fetchOllamaModels, streamAnthropic, streamOllama, streamOpenAI } from "../services/AgentApiService";
 import { ChatHistoryService } from "../services/ChatHistoryService";
 import { VaultQueryService } from "../services/VaultQueryService";
+import { getConfiguredMcpServers } from "../services/McpConfigService";
 import { ContextSearchModal } from "../modals/ContextSearchModal";
+import { FolderPickerModal } from "../modals/FolderPickerModal";
+import { McpServersModal } from "../modals/McpServersModal";
+import { computeWordDiff, extractEditDiffFromTool } from "../utils/wordDiff";
 import { t } from "../i18n";
+
+interface MentionCandidate {
+	kind: "vault" | "file" | "folder" | "command";
+	label: string;
+	sublabel: string;
+	value: string;
+	file?: TFile;
+	folder?: TFolder;
+}
+
+const SLASH_COMMANDS: readonly { cmd: string; desc: string }[] = [
+	{ cmd: "/agent", desc: "Switch to Agent mode (full vault read/write/bash)" },
+	{ cmd: "/plan", desc: "Switch to Plan mode (propose plan before editing)" },
+	{ cmd: "/ask", desc: "Switch to Ask mode (read-only Q&A)" },
+	{ cmd: "/vault", desc: "Toggle Ask Vault automatic note search" },
+	{ cmd: "/new", desc: "Start a new conversation" },
+	{ cmd: "/clear", desc: "Clear current conversation messages" },
+	{ cmd: "/compact", desc: "Summarize conversation context to save tokens" },
+	{ cmd: "/mcp", desc: "Show configured MCP servers" },
+	{ cmd: "/zen", desc: "Toggle distraction-free Zen Mode" },
+];
 
 function formatRelativeTime(timestamp: number): string {
 	const diff = Date.now() - timestamp;
@@ -22,6 +69,31 @@ function formatRelativeTime(timestamp: number): string {
 	return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+function formatToolSummaryLabel(name: string, inputJson?: string): string {
+	if (!inputJson) return name;
+	try {
+		const obj = JSON.parse(inputJson) as Record<string, unknown>;
+		const filePath =
+			(typeof obj.file_path === "string" && obj.file_path) ||
+			(typeof obj.path === "string" && obj.path) ||
+			(typeof obj.target_file === "string" && obj.target_file);
+		if (filePath) {
+			const shortPath = filePath.split(/[/\\]/).slice(-2).join("/");
+			return `${name}: ${shortPath}`;
+		}
+		if (typeof obj.command === "string" && obj.command) {
+			const cmd = obj.command.trim().split("\n")[0] ?? "";
+			return `${name}: ${cmd.length > 44 ? `${cmd.slice(0, 44)}…` : cmd}`;
+		}
+		if (typeof obj.pattern === "string" && obj.pattern) {
+			return `${name}: ${obj.pattern}`;
+		}
+	} catch {
+		// Fallback to raw name
+	}
+	return name;
+}
+
 export class AgentChatUI {
 	container: HTMLElement;
 	plugin: AIChatPlugin;
@@ -30,34 +102,50 @@ export class AgentChatUI {
 	// ── State ─────────────────────────────────────────────────
 	private messages: AgentMessage[] = [];
 	private activeEngine: AgentEngineKey;
+	private workflowMode: AgentWorkflowMode;
 	private activeSessionId: string | null = null;
 	private isGenerating = false;
 	private isAskVaultActive = false;
+	private isZenMode = false;
+	private includeActiveNote = true;
+	private cliSessionId: string | undefined;
 	private cliHandle: CliExecutionHandle | null = null;
 	private abortController: AbortController | null = null;
 	private ollamaModels: string[] = [];
-	private selectedOllamaModel = "";
+	private selectedModel = "";
 	private historyFilterQuery = "";
 	private generationStartedAt = 0;
 	private generationTimerId: number | null = null;
+	private attachments: AgentAttachment[] = [];
+
+	// Mention / Slash popover state
+	private popoverCandidates: MentionCandidate[] = [];
+	private popoverSelectedIdx = 0;
+	private popoverTriggerRange: { start: number; end: number; mode: "@" | "/" } | null = null;
 
 	// ── DOM Refs ──────────────────────────────────────────────
 	private sessionTitleEl!: HTMLElement;
+	private statusDotEl!: HTMLElement;
+	private statusLabelEl!: HTMLElement;
+	private zenBtnEl!: HTMLButtonElement;
 	private historyDrawerEl: HTMLElement | null = null;
 	private historyListContainerEl: HTMLElement | null = null;
-	private askVaultBtnEl!: HTMLButtonElement;
-	private inlineModelSelectEl!: HTMLSelectElement;
-	private cliPermBtnEl!: HTMLButtonElement;
-	private vaultBannerEl!: HTMLElement;
-	private statusDotEl!: HTMLElement;
-	private cwdPillEl!: HTMLElement;
-	private chatLogEl!: HTMLElement;
 	private scrollAreaEl!: HTMLElement;
-	private contextTrayEl!: HTMLElement;
+	private chatLogEl!: HTMLElement;
+
+	// Composer DOM Refs
+	private composerWrapEl!: HTMLElement;
+	private popoverEl!: HTMLElement;
+	private chipsRowEl!: HTMLElement;
 	private inputEl!: HTMLTextAreaElement;
+	private modeSelectEl!: HTMLSelectElement;
+	private engineSelectEl!: HTMLSelectElement;
+	private modelSelectEl!: HTMLSelectElement;
+	private askVaultBtnEl!: HTMLButtonElement;
+	private cliPermBtnEl!: HTMLButtonElement;
+	private mcpBtnEl!: HTMLButtonElement;
 	private sendBtnEl!: HTMLButtonElement;
-	private statusTextEl!: HTMLElement;
-	private stagedContext: { path: string; name: string; content: string }[] = [];
+	private hiddenImageInputEl!: HTMLInputElement;
 
 	constructor(parent: HTMLElement, plugin: AIChatPlugin) {
 		this.container = parent.createDiv({ cls: "agent-chat-container" });
@@ -65,12 +153,19 @@ export class AgentChatUI {
 		this.component = new Component();
 		this.component.load();
 		this.activeEngine = this.plugin.settings.agentEngine || "claude-cli";
+		this.workflowMode = this.plugin.settings.agentWorkflowMode || "agent";
+		this.selectedModel = this.plugin.settings.agentModelOverrides?.[this.activeEngine] || "";
 
 		if (!this.plugin.chatHistory) {
 			this.plugin.chatHistory = new ChatHistoryService(this.plugin);
 		}
 
 		this.render();
+		this.component.registerEvent(
+			this.plugin.app.workspace.on("active-leaf-change", () => {
+				this.renderAttachmentChips();
+			}),
+		);
 		void this.initSession();
 		void this.initEngineStatus();
 	}
@@ -88,6 +183,7 @@ export class AgentChatUI {
 	public setEngine(engineKey: AgentEngineKey): void {
 		this.activeEngine = engineKey;
 		this.plugin.settings.agentEngine = engineKey;
+		this.selectedModel = this.plugin.settings.agentModelOverrides?.[engineKey] || "";
 		if (this.activeSessionId) {
 			this.plugin.chatHistory.updateSessionMessages(this.activeSessionId, this.messages, engineKey);
 		}
@@ -100,7 +196,20 @@ export class AgentChatUI {
 
 	public reload(): void {
 		this.activeEngine = this.plugin.settings.agentEngine || "claude-cli";
+		this.workflowMode = this.plugin.settings.agentWorkflowMode || "agent";
+		this.selectedModel = this.plugin.settings.agentModelOverrides?.[this.activeEngine] || "";
 		this.updateEngineUI();
+	}
+
+	public toggleZenMode(forced?: boolean): void {
+		this.isZenMode = forced !== undefined ? forced : !this.isZenMode;
+		this.container.toggleClass("is-zen-mode", this.isZenMode);
+		if (this.zenBtnEl) {
+			this.zenBtnEl.empty();
+			setIcon(this.zenBtnEl, this.isZenMode ? "minimize-2" : "maximize-2");
+			this.zenBtnEl.title = this.isZenMode ? "Exit Zen mode" : "Enter Zen mode";
+			this.zenBtnEl.toggleClass("is-active", this.isZenMode);
+		}
 	}
 
 	private async initSession(): Promise<void> {
@@ -111,35 +220,29 @@ export class AgentChatUI {
 		}
 		this.activeSessionId = session.id;
 		this.activeEngine = session.engine;
+		this.cliSessionId = session.cliSessionId;
+		if (session.mode) this.workflowMode = session.mode;
 		this.messages = [...session.messages];
 		this.updateSessionTitleDisplay();
 		this.updateEngineUI();
 		this.renderMessages();
+		this.renderAttachmentChips();
 	}
 
 	private render(): void {
 		this.container.empty();
 
-		// ── Top Session & History Bar ──────────────────────────
+		// ── Minimal Top Session Bar ────────────────────────────
 		const sessionBar = this.container.createDiv({ cls: "agent-session-bar" });
 
 		const titleWrap = sessionBar.createDiv({ cls: "agent-session-title-wrap" });
-		const chatIcon = titleWrap.createSpan({ cls: "agent-session-icon" });
-		setIcon(chatIcon, "messages-square");
+		this.statusDotEl = titleWrap.createSpan({ cls: "agent-status-dot is-idle" });
+		this.statusDotEl.title = "Agent status";
 
 		this.sessionTitleEl = titleWrap.createSpan({ cls: "agent-session-title", text: t("agent.newChat") });
 		this.sessionTitleEl.addEventListener("click", () => this.renameCurrentSession());
 
-		const renameBtn = titleWrap.createEl("button", {
-			cls: "agent-session-rename-btn",
-			attr: { "aria-label": "Rename chat" },
-		});
-		setIcon(renameBtn, "pencil");
-		renameBtn.title = "Rename conversation";
-		renameBtn.addEventListener("click", (e) => {
-			e.stopPropagation();
-			this.renameCurrentSession();
-		});
+		this.statusLabelEl = titleWrap.createSpan({ cls: "agent-header-status-pill" });
 
 		const navRight = sessionBar.createDiv({ cls: "agent-session-nav-right" });
 
@@ -148,7 +251,7 @@ export class AgentChatUI {
 			attr: { "aria-label": "New chat" },
 		});
 		setIcon(newChatBtn, "plus");
-		newChatBtn.title = "New conversation";
+		newChatBtn.title = "New chat";
 		newChatBtn.addEventListener("click", () => this.startNewChat());
 
 		const historyBtn = navRight.createEl("button", {
@@ -159,59 +262,122 @@ export class AgentChatUI {
 		historyBtn.title = "Chat history";
 		historyBtn.addEventListener("click", () => this.toggleHistoryDrawer());
 
+		const exportBtn = navRight.createEl("button", {
+			cls: "agent-session-btn",
+			attr: { "aria-label": "Save chat to note" },
+		});
+		setIcon(exportBtn, "save");
+		exportBtn.title = "Save conversation to note";
+		exportBtn.addEventListener("click", () => void this.exportChatToNote());
+
+		this.zenBtnEl = navRight.createEl("button", {
+			cls: "agent-session-btn",
+			attr: { "aria-label": "Toggle Zen mode" },
+		});
+		setIcon(this.zenBtnEl, "maximize-2");
+		this.zenBtnEl.title = "Enter Zen mode";
+		this.zenBtnEl.addEventListener("click", () => this.toggleZenMode());
+
 		// ── Scroll Area & Chat Log ─────────────────────────────
 		this.scrollAreaEl = this.container.createDiv({ cls: "agent-scroll-area" });
 		this.chatLogEl = this.scrollAreaEl.createDiv({ cls: "agent-chat-log" });
 		this.renderWelcomeCard();
 
-		// ── Context Tray ───────────────────────────────────────
-		this.contextTrayEl = this.container.createDiv({ cls: "agent-context-tray" });
-		this.contextTrayEl.hide();
+		// ── Bottom Copilot-Style Composer ──────────────────────
+		this.composerWrapEl = this.container.createDiv({ cls: "agent-composer-wrap" });
 
-		// ── Input Area ─────────────────────────────────────────
-		const inputContainer = this.container.createDiv({ cls: "agent-input-container" });
+		this.popoverEl = this.composerWrapEl.createDiv({ cls: "agent-mention-popover" });
+		this.popoverEl.hide();
 
-		// Accessories: Ask Vault & Attach Note
-		const accessories = inputContainer.createDiv({ cls: "agent-input-accessories" });
-		const accessoriesLeft = accessories.createDiv({ cls: "agent-input-accessories-left" });
+		const composerCard = this.composerWrapEl.createDiv({ cls: "agent-composer-card" });
 
-		this.askVaultBtnEl = accessoriesLeft.createEl("button", {
-			cls: `agent-dock-pill-btn ${this.isAskVaultActive ? "is-active" : ""}`,
+		this.chipsRowEl = composerCard.createDiv({ cls: "agent-composer-chips" });
+		this.chipsRowEl.hide();
+
+		this.inputEl = composerCard.createEl("textarea", { cls: "agent-composer-input" });
+		this.inputEl.rows = 1;
+		this.updatePlaceholder();
+
+		this.hiddenImageInputEl = composerCard.createEl("input", {
+			type: "file",
+			cls: "agent-hidden-file-input",
+			attr: { accept: "image/*", multiple: "true" },
 		});
-		const vaultIcon = this.askVaultBtnEl.createSpan();
-		setIcon(vaultIcon, "book-open");
-		this.askVaultBtnEl.createSpan({ text: t("agent.askVault") });
-		this.askVaultBtnEl.title = "Toggle ask vault: automatically search and ground answers in your Obsidian notes";
-		this.askVaultBtnEl.addEventListener("click", () => this.toggleAskVault());
-
-		const attachNoteBtn = accessoriesLeft.createEl("button", {
-			cls: "agent-dock-pill-btn",
+		this.hiddenImageInputEl.addEventListener("change", () => {
+			const files = this.hiddenImageInputEl.files;
+			if (files) void this.handleImageFiles(files);
+			this.hiddenImageInputEl.value = "";
 		});
-		const attachIcon = attachNoteBtn.createSpan();
-		setIcon(attachIcon, "file-plus");
-		attachNoteBtn.createSpan({ text: t("agent.attachContext") });
-		attachNoteBtn.title = t("view.context.addTitle");
-		attachNoteBtn.addEventListener("click", () => this.openNotePicker());
 
-		this.vaultBannerEl = accessories.createDiv({ cls: "agent-vault-active-badge" });
-		const bannerIcon = this.vaultBannerEl.createSpan();
-		setIcon(bannerIcon, "sparkles");
-		this.vaultBannerEl.createSpan({ text: t("agent.vaultSearchActive") });
-		if (!this.isAskVaultActive) this.vaultBannerEl.hide();
+		// Single compact bottom control bar inside the composer card
+		const toolbar = composerCard.createDiv({ cls: "agent-composer-toolbar" });
+		const toolbarLeft = toolbar.createDiv({ cls: "agent-composer-toolbar-left" });
 
-		const accessoriesRight = accessories.createDiv({ cls: "agent-input-accessories-right" });
+		const attachBtn = toolbarLeft.createEl("button", {
+			cls: "agent-toolbar-icon-btn",
+			attr: { "aria-label": "Attach context" },
+		});
+		setIcon(attachBtn, "plus");
+		attachBtn.title = "Attach note, folder, or image (@)";
+		attachBtn.addEventListener("click", (e) => this.openAttachMenu(e));
 
-		this.inlineModelSelectEl = accessoriesRight.createEl("select", {
-			cls: "agent-inline-model-select",
+		this.modeSelectEl = toolbarLeft.createEl("select", {
+			cls: "agent-pill-select agent-mode-select",
+			attr: { "aria-label": "Workflow mode" },
+		});
+		const modeOptions: { value: AgentWorkflowMode; label: string }[] = [
+			{ value: "agent", label: "Agent" },
+			{ value: "plan", label: "Plan" },
+			{ value: "ask", label: "Ask" },
+		];
+		for (const opt of modeOptions) {
+			const el = this.modeSelectEl.createEl("option", { value: opt.value, text: opt.label });
+			if (opt.value === this.workflowMode) el.selected = true;
+		}
+		this.modeSelectEl.title = "Workflow mode: Agent (full vault), plan (plan first), ask (read-only)";
+		this.modeSelectEl.addEventListener("change", () => {
+			this.setWorkflowMode(this.modeSelectEl.value as AgentWorkflowMode);
+		});
+
+		this.engineSelectEl = toolbarLeft.createEl("select", {
+			cls: "agent-pill-select agent-engine-select",
+			attr: { "aria-label": "Select agent engine" },
+		});
+		for (const eng of AGENT_ENGINES) {
+			const el = this.engineSelectEl.createEl("option", { value: eng.key, text: eng.label });
+			if (eng.key === this.activeEngine) el.selected = true;
+		}
+		this.engineSelectEl.title = "Switch CLI harness or AI provider";
+		this.engineSelectEl.addEventListener("change", () => {
+			this.setEngine(this.engineSelectEl.value as AgentEngineKey);
+			void this.plugin.saveSettings();
+		});
+
+		this.modelSelectEl = toolbarLeft.createEl("select", {
+			cls: "agent-pill-select agent-model-select",
 			attr: { "aria-label": "Select model" },
 		});
-		this.inlineModelSelectEl.addEventListener("change", () => {
-			this.selectedOllamaModel = this.inlineModelSelectEl.value;
+		this.modelSelectEl.title = "Select model";
+		this.modelSelectEl.addEventListener("change", () => {
+			this.selectedModel = this.modelSelectEl.value;
+			this.plugin.settings.agentModelOverrides = {
+				...this.plugin.settings.agentModelOverrides,
+				[this.activeEngine]: this.selectedModel,
+			};
+			void this.plugin.saveSettings();
 		});
-		this.inlineModelSelectEl.hide();
 
-		this.cliPermBtnEl = accessoriesRight.createEl("button", {
-			cls: "agent-dock-pill-btn agent-perm-pill",
+		this.askVaultBtnEl = toolbarLeft.createEl("button", {
+			cls: `agent-toolbar-icon-btn ${this.isAskVaultActive ? "is-active" : ""}`,
+			attr: { "aria-label": "Toggle ask vault" },
+		});
+		setIcon(this.askVaultBtnEl, "book-open");
+		this.askVaultBtnEl.title = "Toggle ask vault: automatically search notes for context";
+		this.askVaultBtnEl.addEventListener("click", () => this.toggleAskVault());
+
+		this.cliPermBtnEl = toolbarLeft.createEl("button", {
+			cls: "agent-toolbar-icon-btn",
+			attr: { "aria-label": "Toggle auto-approve permissions" },
 		});
 		this.cliPermBtnEl.addEventListener("click", () => {
 			this.plugin.settings.dangerouslySkipPermissions = !this.plugin.settings.dangerouslySkipPermissions;
@@ -223,60 +389,22 @@ export class AgentChatUI {
 					: t("agent.notice.permSafe"),
 			);
 		});
-		this.updateInlineControls();
 
-		// macOS Floating Glass Input Dock
-		const inputGlass = inputContainer.createDiv({ cls: "agent-input-glass" });
+		this.mcpBtnEl = toolbarLeft.createEl("button", {
+			cls: "agent-toolbar-mcp-btn",
+			attr: { "aria-label": "MCP servers" },
+		});
+		this.mcpBtnEl.addEventListener("click", () => this.showMcpNotice());
 
-		this.inputEl = inputGlass.createEl("textarea", { cls: "agent-input-box" });
-		this.updatePlaceholder();
-		this.inputEl.rows = 1;
-
-		this.sendBtnEl = inputGlass.createEl("button", {
+		const toolbarRight = toolbar.createDiv({ cls: "agent-composer-toolbar-right" });
+		this.sendBtnEl = toolbarRight.createEl("button", {
 			cls: "agent-send-btn",
 			attr: { "aria-label": "Send prompt" },
 		});
 		this.sendBtnEl.disabled = true;
-		setIcon(this.sendBtnEl, "send");
+		setIcon(this.sendBtnEl, "arrow-up");
 
-		// Bottom Status Bar
-		const footer = inputContainer.createDiv({ cls: "agent-footer-bar" });
-
-		const footerLeft = footer.createDiv({ cls: "agent-footer-left" });
-		this.statusDotEl = footerLeft.createDiv({ cls: "agent-status-dot is-idle" });
-		this.statusDotEl.title = "Agent ready";
-		this.statusTextEl = footerLeft.createDiv({ cls: "agent-footer-status" });
-		this.updateStatusText();
-
-		this.cwdPillEl = footerLeft.createDiv({ cls: "agent-cwd-pill" });
-		this.updateCwdPill();
-
-		const footerRight = footer.createDiv({ cls: "agent-footer-actions" });
-
-		const clearBtn = footerRight.createEl("button", {
-			cls: "agent-footer-btn",
-			attr: { "aria-label": "New chat" },
-		});
-		setIcon(clearBtn, "plus-circle");
-		clearBtn.title = "Start new chat";
-		clearBtn.addEventListener("click", () => this.startNewChat());
-
-		const saveBtn = footerRight.createEl("button", {
-			cls: "agent-footer-btn",
-			attr: { "aria-label": "Save chat to note" },
-		});
-		setIcon(saveBtn, "save");
-		saveBtn.title = "Save conversation to note";
-		saveBtn.addEventListener("click", () => void this.exportChatToNote());
-
-		const refreshBtn = footerRight.createEl("button", {
-			cls: "agent-footer-btn",
-			attr: { "aria-label": "Check connection" },
-		});
-		setIcon(refreshBtn, "refresh-cw");
-		refreshBtn.title = "Check connection / reload models";
-		refreshBtn.addEventListener("click", () => void this.checkConnection());
-
+		this.updateInlineControls();
 		this.setupListeners();
 	}
 
@@ -284,16 +412,84 @@ export class AgentChatUI {
 		this.inputEl.addEventListener("input", () => {
 			this.inputEl.style.removeProperty("height");
 			this.inputEl.setCssProps({ height: `${Math.min(this.inputEl.scrollHeight, 140)}px` });
-			this.sendBtnEl.disabled = this.inputEl.value.trim() === "" && !this.isGenerating;
+			this.sendBtnEl.disabled =
+				this.inputEl.value.trim() === "" && this.attachments.length === 0 && !this.isGenerating;
+			this.checkAutocompleteTrigger();
 		});
 
 		this.inputEl.addEventListener("keydown", (e: KeyboardEvent) => {
+			if (!this.popoverEl.hidden && this.popoverCandidates.length > 0) {
+				if (e.key === "ArrowDown") {
+					e.preventDefault();
+					this.popoverSelectedIdx = (this.popoverSelectedIdx + 1) % this.popoverCandidates.length;
+					this.renderPopover();
+					return;
+				}
+				if (e.key === "ArrowUp") {
+					e.preventDefault();
+					this.popoverSelectedIdx =
+						(this.popoverSelectedIdx - 1 + this.popoverCandidates.length) % this.popoverCandidates.length;
+					this.renderPopover();
+					return;
+				}
+				if (e.key === "Enter" || e.key === "Tab") {
+					e.preventDefault();
+					const chosen = this.popoverCandidates[this.popoverSelectedIdx];
+					if (chosen) void this.applyPopoverSelection(chosen);
+					return;
+				}
+				if (e.key === "Escape") {
+					e.preventDefault();
+					this.closePopover();
+					return;
+				}
+			}
+
 			if (e.key === "Enter" && !e.shiftKey) {
 				e.preventDefault();
 				void this.handleSend();
-			} else if (e.key === "Escape" && this.isGenerating) {
+			} else if (e.key === "Escape") {
+				if (this.isGenerating) {
+					e.preventDefault();
+					this.stopGeneration();
+				} else if (this.isZenMode) {
+					e.preventDefault();
+					this.toggleZenMode(false);
+				}
+			}
+		});
+
+		this.inputEl.addEventListener("paste", (e: ClipboardEvent) => {
+			const items = e.clipboardData?.items;
+			if (!items) return;
+			const imageFiles: File[] = [];
+			for (let i = 0; i < items.length; i++) {
+				const item = items[i];
+				if (item && item.kind === "file" && item.type.startsWith("image/")) {
+					const file = item.getAsFile();
+					if (file) imageFiles.push(file);
+				}
+			}
+			if (imageFiles.length > 0) {
 				e.preventDefault();
-				this.stopGeneration();
+				void this.handleImageFiles(imageFiles);
+			}
+		});
+
+		this.composerWrapEl.addEventListener("dragover", (e: DragEvent) => {
+			e.preventDefault();
+			this.composerWrapEl.addClass("is-dragover");
+		});
+		this.composerWrapEl.addEventListener("dragleave", () => {
+			this.composerWrapEl.removeClass("is-dragover");
+		});
+		this.composerWrapEl.addEventListener("drop", (e: DragEvent) => {
+			e.preventDefault();
+			this.composerWrapEl.removeClass("is-dragover");
+			const files = e.dataTransfer?.files;
+			if (files && files.length > 0) {
+				const imgs = Array.from(files).filter((f) => f.type.startsWith("image/"));
+				if (imgs.length > 0) void this.handleImageFiles(imgs);
 			}
 		});
 
@@ -306,15 +502,407 @@ export class AgentChatUI {
 		});
 	}
 
+	// ── Autocomplete (@ Mentions & / Slash Commands) ──────────
+
+	private checkAutocompleteTrigger(): void {
+		const cursor = this.inputEl.selectionStart ?? this.inputEl.value.length;
+		const before = this.inputEl.value.slice(0, cursor);
+
+		// Slash command at start of input
+		if (before.startsWith("/") && !before.includes(" ") && !before.includes("\n")) {
+			const q = before.slice(1).toLowerCase();
+			this.popoverCandidates = SLASH_COMMANDS
+				.filter((s) => s.cmd.slice(1).includes(q) || s.desc.toLowerCase().includes(q))
+				.map((s) => ({
+					kind: "command" as const,
+					label: s.cmd,
+					sublabel: s.desc,
+					value: s.cmd,
+				}));
+			this.popoverTriggerRange = { start: 0, end: cursor, mode: "/" };
+			this.popoverSelectedIdx = 0;
+			this.renderPopover();
+			return;
+		}
+
+		// @ mention anywhere after start or whitespace
+		const match = /(?:^|\s)@([^\s]*)$/.exec(before);
+		if (match) {
+			const query = (match[1] ?? "").toLowerCase();
+			const atStart = cursor - (match[1]?.length ?? 0) - 1;
+			const candidates: MentionCandidate[] = [];
+
+			if ("vault".includes(query)) {
+				candidates.push({
+					kind: "vault",
+					label: "@vault",
+					sublabel: "Search entire vault notes for context",
+					value: "@vault",
+				});
+			}
+
+			const allFiles = this.plugin.app.vault.getFiles();
+			for (const file of allFiles) {
+				if (
+					file.basename.toLowerCase().includes(query) ||
+					file.path.toLowerCase().includes(query)
+				) {
+					candidates.push({
+						kind: "file",
+						label: file.basename,
+						sublabel: file.path,
+						value: file.path,
+						file,
+					});
+					if (candidates.length >= 10) break;
+				}
+			}
+
+			if (candidates.length < 12) {
+				const loaded = this.plugin.app.vault.getAllLoadedFiles();
+				for (const item of loaded) {
+					if (item instanceof TFolder && item.path !== "/" && item.path.toLowerCase().includes(query)) {
+						candidates.push({
+							kind: "folder",
+							label: item.name || item.path,
+							sublabel: `${item.path}/`,
+							value: item.path,
+							folder: item,
+						});
+						if (candidates.length >= 14) break;
+					}
+				}
+			}
+
+			this.popoverCandidates = candidates;
+			this.popoverTriggerRange = { start: atStart, end: cursor, mode: "@" };
+			this.popoverSelectedIdx = 0;
+			this.renderPopover();
+			return;
+		}
+
+		this.closePopover();
+	}
+
+	private renderPopover(): void {
+		if (this.popoverCandidates.length === 0) {
+			this.closePopover();
+			return;
+		}
+		this.popoverEl.empty();
+		this.popoverEl.show();
+
+		this.popoverCandidates.forEach((cand, idx) => {
+			const row = this.popoverEl.createDiv({
+				cls: `agent-mention-item ${idx === this.popoverSelectedIdx ? "is-selected" : ""}`,
+			});
+			const iconEl = row.createSpan({ cls: "agent-mention-icon" });
+			setIcon(
+				iconEl,
+				cand.kind === "command"
+					? "terminal"
+					: cand.kind === "vault"
+						? "book-open"
+						: cand.kind === "folder"
+							? "folder"
+							: "file-text",
+			);
+			const textWrap = row.createDiv({ cls: "agent-mention-text" });
+			textWrap.createSpan({ cls: "agent-mention-label", text: cand.label });
+			textWrap.createSpan({ cls: "agent-mention-sub", text: cand.sublabel });
+
+			row.addEventListener("mousedown", (e) => {
+				e.preventDefault();
+				void this.applyPopoverSelection(cand);
+			});
+		});
+	}
+
+	private async applyPopoverSelection(cand: MentionCandidate): Promise<void> {
+		const range = this.popoverTriggerRange;
+		this.closePopover();
+		if (!range) return;
+
+		if (cand.kind === "command") {
+			this.inputEl.value = "";
+			this.inputEl.dispatchEvent(new Event("input"));
+			this.executeSlashCommand(cand.value);
+			return;
+		}
+
+		const val = this.inputEl.value;
+		const before = val.slice(0, range.start);
+		const after = val.slice(range.end);
+
+		if (cand.kind === "vault") {
+			this.toggleAskVault(true);
+			this.inputEl.value = `${before}${after}`.trimStart();
+		} else if (cand.kind === "file" && cand.file) {
+			try {
+				const content = await this.plugin.app.vault.read(cand.file);
+				this.addAttachment({
+					id: `file-${cand.file.path}`,
+					kind: "file",
+					name: cand.file.basename,
+					path: cand.file.path,
+					content,
+				});
+			} catch (err) {
+				new Notice(t("agent.notice.readNoteFailed", { name: cand.file.basename, error: String(err) }));
+			}
+			this.inputEl.value = `${before}@${cand.file.path} ${after}`;
+		} else if (cand.kind === "folder" && cand.folder) {
+			const childFiles = cand.folder.children.filter((c): c is TFile => c instanceof TFile).slice(0, 8);
+			const summaries: string[] = [];
+			for (const cf of childFiles) {
+				try {
+					const txt = await this.plugin.app.vault.read(cf);
+					summaries.push(`### ${cf.path}\n${txt.slice(0, 1500)}`);
+				} catch {
+					// Skip unreadable file
+				}
+			}
+			this.addAttachment({
+				id: `folder-${cand.folder.path}`,
+				kind: "folder",
+				name: `${cand.folder.name}/`,
+				path: cand.folder.path,
+				content: summaries.join("\n\n"),
+			});
+			this.inputEl.value = `${before}@${cand.folder.path}/ ${after}`;
+		}
+
+		this.inputEl.dispatchEvent(new Event("input"));
+		this.inputEl.focus();
+	}
+
+	private closePopover(): void {
+		this.popoverCandidates = [];
+		this.popoverTriggerRange = null;
+		this.popoverEl.empty();
+		this.popoverEl.hide();
+	}
+
+	private executeSlashCommand(cmd: string): void {
+		switch (cmd) {
+			case "/agent":
+				this.setWorkflowMode("agent");
+				break;
+			case "/plan":
+				this.setWorkflowMode("plan");
+				break;
+			case "/ask":
+				this.setWorkflowMode("ask");
+				break;
+			case "/vault":
+				this.toggleAskVault();
+				break;
+			case "/new":
+			case "/clear":
+				this.startNewChat();
+				break;
+			case "/compact":
+				if (this.messages.length > 4) {
+					const recent = this.messages.slice(-4);
+					this.messages = recent;
+					if (this.activeSessionId) {
+						this.plugin.chatHistory.updateSessionMessages(this.activeSessionId, this.messages, this.activeEngine);
+					}
+					this.renderMessages();
+					new Notice("Compacted conversation to the last 4 messages.");
+				} else {
+					new Notice("Conversation is already compact.");
+				}
+				break;
+			case "/mcp":
+				this.showMcpNotice();
+				break;
+			case "/zen":
+				this.toggleZenMode();
+				break;
+		}
+	}
+
+	// ── Attachments (Notes, Folders, Images) ──────────────────
+
+	private openAttachMenu(e: MouseEvent): void {
+		const menu = new Menu();
+		const activeFile = this.plugin.app.workspace.getActiveFile();
+		if (activeFile) {
+			menu.addItem((item) =>
+				item
+					.setTitle(`Active note: ${activeFile.basename}`)
+					.setIcon("file")
+					.onClick(() => {
+						void this.plugin.app.vault.read(activeFile).then((content) => {
+							this.addAttachment({
+								id: `file-${activeFile.path}`,
+								kind: "file",
+								name: activeFile.basename,
+								path: activeFile.path,
+								content,
+							});
+						});
+					}),
+			);
+		}
+		menu.addItem((item) =>
+			item
+				.setTitle("Attach note…")
+				.setIcon("file-search")
+				.onClick(() => this.openNotePicker()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Attach folder…")
+				.setIcon("folder-open")
+				.onClick(() => this.openFolderPicker()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Attach image…")
+				.setIcon("image")
+				.onClick(() => this.hiddenImageInputEl.click()),
+		);
+		menu.showAtMouseEvent(e);
+	}
+
+	private openFolderPicker(): void {
+		new FolderPickerModal(this.plugin.app, (folder: TFolder) => {
+			void (async () => {
+				const childFiles = folder.children.filter((c): c is TFile => c instanceof TFile).slice(0, 8);
+				const parts: string[] = [];
+				for (const f of childFiles) {
+					try {
+						const content = await this.plugin.app.vault.read(f);
+						parts.push(`### ${f.path}\n${content.slice(0, 1500)}`);
+					} catch {
+						// Skip
+					}
+				}
+				this.addAttachment({
+					id: `folder-${folder.path}`,
+					kind: "folder",
+					name: `${folder.name}/`,
+					path: folder.path,
+					content: parts.join("\n\n"),
+				});
+			})();
+		}).open();
+	}
+
+	private async handleImageFiles(files: FileList | File[]): Promise<void> {
+		for (const file of Array.from(files)) {
+			if (!file.type.startsWith("image/")) continue;
+			const dataUrl = await new Promise<string>((resolve) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+				reader.onerror = () => resolve("");
+				reader.readAsDataURL(file);
+			});
+			if (!dataUrl) continue;
+			this.addAttachment({
+				id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+				kind: "image",
+				name: file.name || "image.png",
+				path: file.name || "image.png",
+				dataUrl,
+				mimeType: file.type,
+			});
+		}
+	}
+
+	private addAttachment(att: AgentAttachment): void {
+		if (!this.attachments.some((a) => a.id === att.id)) {
+			this.attachments.push(att);
+			this.renderAttachmentChips();
+			this.inputEl.dispatchEvent(new Event("input"));
+		}
+	}
+
+	private renderAttachmentChips(): void {
+		this.chipsRowEl.empty();
+		const activeFile = this.plugin.app.workspace.getActiveFile();
+		const hasActivePill =
+			this.includeActiveNote &&
+			activeFile !== null &&
+			!this.attachments.some((a) => a.path === activeFile.path);
+
+		if (this.attachments.length === 0 && !hasActivePill) {
+			this.chipsRowEl.hide();
+			return;
+		}
+		this.chipsRowEl.show();
+
+		if (hasActivePill && activeFile) {
+			const pill = this.chipsRowEl.createDiv({ cls: "agent-attachment-chip is-active-note" });
+			const iconSpan = pill.createSpan({ cls: "agent-chip-icon" });
+			setIcon(iconSpan, "file-text");
+			pill.createSpan({ cls: "agent-chip-label", text: `Current: ${activeFile.basename}` });
+			pill.title = `Active note (${activeFile.path}) is automatically included as context`;
+			const removeBtn = pill.createEl("button", {
+				cls: "agent-chip-remove",
+				attr: { "aria-label": "Exclude active note" },
+			});
+			setIcon(removeBtn, "x");
+			removeBtn.addEventListener("click", () => {
+				this.includeActiveNote = false;
+				this.renderAttachmentChips();
+			});
+		}
+
+		this.attachments.forEach((att, idx) => {
+			const chip = this.chipsRowEl.createDiv({ cls: "agent-attachment-chip" });
+			if (att.kind === "image" && att.dataUrl) {
+				chip.createEl("img", {
+					cls: "agent-image-thumb",
+					attr: { src: att.dataUrl, alt: att.name },
+				});
+			} else {
+				const iconSpan = chip.createSpan({ cls: "agent-chip-icon" });
+				setIcon(iconSpan, att.kind === "folder" ? "folder" : "file-text");
+			}
+			chip.createSpan({ cls: "agent-chip-label", text: att.name });
+			const removeBtn = chip.createEl("button", {
+				cls: "agent-chip-remove",
+				attr: { "aria-label": `Remove ${att.name}` },
+			});
+			setIcon(removeBtn, "x");
+			removeBtn.addEventListener("click", () => {
+				this.attachments.splice(idx, 1);
+				this.renderAttachmentChips();
+				this.inputEl.dispatchEvent(new Event("input"));
+			});
+		});
+	}
+
+	// ── Mode & Engine Controls ────────────────────────────────
+
+	public setWorkflowMode(mode: AgentWorkflowMode): void {
+		this.workflowMode = mode;
+		this.plugin.settings.agentWorkflowMode = mode;
+		void this.plugin.saveSettings();
+		if (this.modeSelectEl) this.modeSelectEl.value = mode;
+		this.updatePlaceholder();
+		this.updateInlineControls();
+	}
+
+	private showMcpNotice(): void {
+		new McpServersModal(this.plugin, () => this.updateInlineControls()).open();
+	}
+
 	// ── Session Management (New, Rename, Delete, Switch) ──────
 
 	public startNewChat(): void {
 		this.stopGeneration();
 		const session = this.plugin.chatHistory.createSession(this.activeEngine, "New Chat");
 		this.activeSessionId = session.id;
+		this.cliSessionId = undefined;
+		this.includeActiveNote = true;
 		this.messages = [];
 		this.updateSessionTitleDisplay();
 		this.renderMessages();
+		this.renderAttachmentChips();
 		this.closeHistoryDrawer();
 		this.inputEl.focus();
 		new Notice(t("agent.notice.startedNewChat"));
@@ -326,11 +914,14 @@ export class AgentChatUI {
 		this.stopGeneration();
 		this.activeSessionId = session.id;
 		this.activeEngine = session.engine;
+		this.cliSessionId = session.cliSessionId;
 		this.plugin.settings.agentEngine = session.engine;
+		if (session.mode) this.workflowMode = session.mode;
 		this.messages = [...session.messages];
 		this.updateSessionTitleDisplay();
 		this.updateEngineUI();
 		this.renderMessages();
+		this.renderAttachmentChips();
 		this.closeHistoryDrawer();
 	}
 
@@ -385,8 +976,8 @@ export class AgentChatUI {
 			} else {
 				this.startNewChat();
 			}
-		} else {
-			if (this.historyDrawerEl) this.renderHistoryList();
+		} else if (this.historyDrawerEl) {
+			this.renderHistoryList();
 		}
 	}
 
@@ -397,14 +988,11 @@ export class AgentChatUI {
 		this.sessionTitleEl.title = `Current Chat: ${session?.title ?? "New Chat"} (Click to rename)`;
 	}
 
-	// ── History Drawer / Popover ───────────────────────────────
+	// ── History Drawer ────────────────────────────────────────
 
 	private toggleHistoryDrawer(): void {
-		if (this.historyDrawerEl) {
-			this.closeHistoryDrawer();
-		} else {
-			this.openHistoryDrawer();
-		}
+		if (this.historyDrawerEl) this.closeHistoryDrawer();
+		else this.openHistoryDrawer();
 	}
 
 	private openHistoryDrawer(): void {
@@ -472,7 +1060,7 @@ export class AgentChatUI {
 		clearAllBtn.addEventListener("click", () => {
 			if (!confirmingClear) {
 				confirmingClear = true;
-				clearAllBtn.setText(t("agent.clearAllHistory"));
+				clearAllBtn.setText("Click again to confirm");
 				window.setTimeout(() => {
 					confirmingClear = false;
 					clearAllBtn.setText(t("agent.clearAllHistory"));
@@ -517,64 +1105,15 @@ export class AgentChatUI {
 			meta.createSpan({ text: formatRelativeTime(session.updatedAt) });
 			meta.createSpan({ text: "•" });
 			const engMeta = AGENT_ENGINES.find((e) => e.key === session.engine);
-			meta.createSpan({ text: engMeta?.badge ?? session.engine });
-			if (session.messages.length > 0) {
-				meta.createSpan({ text: "•" });
-				meta.createSpan({ text: t("agent.msgCount", { count: session.messages.length }) });
-			}
+			meta.createSpan({ text: engMeta?.label ?? session.engine });
 
-			// Switch session on item click
 			item.addEventListener("click", (e) => {
 				const target = e.target as HTMLElement;
 				if (target.closest(".agent-history-item-actions")) return;
 				this.loadSession(session.id);
 			});
 
-			// Actions: Rename and Delete
 			const actions = item.createDiv({ cls: "agent-history-item-actions" });
-
-			const renameBtn = actions.createEl("button", {
-				cls: "agent-history-item-action-btn",
-				attr: { "aria-label": "Rename chat" },
-			});
-			setIcon(renameBtn, "pencil");
-			renameBtn.title = "Rename";
-			renameBtn.addEventListener("click", (e) => {
-				e.stopPropagation();
-				const current = session.title;
-				titleEl.empty();
-				const inlineInput = titleEl.createEl("input", {
-					cls: "agent-session-rename-input",
-					type: "text",
-					value: current,
-				});
-				inlineInput.focus();
-				inlineInput.select();
-
-				let done = false;
-				const saveRename = () => {
-					if (done) return;
-					done = true;
-					const newName = inlineInput.value.trim() || current;
-					this.plugin.chatHistory.renameSession(session.id, newName);
-					if (session.id === this.activeSessionId) {
-						this.updateSessionTitleDisplay();
-					}
-					this.renderHistoryList();
-				};
-
-				inlineInput.addEventListener("keydown", (ev) => {
-					if (ev.key === "Enter") {
-						ev.preventDefault();
-						saveRename();
-					} else if (ev.key === "Escape") {
-						done = true;
-						this.renderHistoryList();
-					}
-				});
-				inlineInput.addEventListener("blur", () => saveRename());
-			});
-
 			const deleteBtn = actions.createEl("button", {
 				cls: "agent-history-item-action-btn is-delete",
 				attr: { "aria-label": "Delete chat" },
@@ -592,14 +1131,7 @@ export class AgentChatUI {
 
 	public toggleAskVault(forcedState?: boolean): void {
 		this.isAskVaultActive = forcedState !== undefined ? forcedState : !this.isAskVaultActive;
-		if (this.isAskVaultActive) {
-			this.askVaultBtnEl.addClass("is-active");
-			this.vaultBannerEl.show();
-			new Notice(t("agent.notice.askVaultActive"));
-		} else {
-			this.askVaultBtnEl.removeClass("is-active");
-			this.vaultBannerEl.hide();
-		}
+		this.askVaultBtnEl.toggleClass("is-active", this.isAskVaultActive);
 		this.updatePlaceholder();
 	}
 
@@ -608,7 +1140,13 @@ export class AgentChatUI {
 			void (async () => {
 				try {
 					const content = await this.plugin.app.vault.read(file);
-					this.stageContext(file.basename, content, file.path);
+					this.addAttachment({
+						id: `file-${file.path}`,
+						kind: "file",
+						name: file.basename,
+						path: file.path,
+						content,
+					});
 					new Notice(t("agent.notice.attachedNote", { name: file.basename }));
 				} catch (err) {
 					new Notice(t("agent.notice.readNoteFailed", { name: file.basename, error: String(err) }));
@@ -619,77 +1157,94 @@ export class AgentChatUI {
 
 	private updatePlaceholder(): void {
 		if (this.isAskVaultActive) {
-			this.inputEl.placeholder = t("agent.placeholder.vault");
+			this.inputEl.placeholder = "Ask across your vault… (@ for files, / for commands)";
 			return;
 		}
-		const meta = AGENT_ENGINES.find((e) => e.key === this.activeEngine);
-		if (meta?.type === "cli") {
-			this.inputEl.placeholder = t("agent.placeholder.default", { engine: meta.label });
-		} else {
-			this.inputEl.placeholder = t("agent.placeholder.default", { engine: meta?.label ?? "AI" });
+		if (this.workflowMode === "plan") {
+			this.inputEl.placeholder = "Describe what to plan… (@ for files, / for commands)";
+			return;
 		}
-	}
-
-	private updateCwdPill(): void {
-		const cwd = getCliWorkingDirectory(this.plugin.app, this.plugin.settings);
-		const folderName = cwd ? cwd.split(/[/\\]/).pop() : "Vault";
-		this.cwdPillEl.empty();
-		const iconSpan = this.cwdPillEl.createSpan({ cls: "agent-cwd-icon" });
-		setIcon(iconSpan, "folder-git-2");
-		this.cwdPillEl.createSpan({ text: folderName || "Vault" });
-		this.cwdPillEl.title = `Working directory: ${cwd}`;
+		if (this.workflowMode === "ask") {
+			this.inputEl.placeholder = "Ask a question… (@ for files, / for commands)";
+			return;
+		}
+		this.inputEl.placeholder = "Ask anything, @ to mention notes, / for commands…";
 	}
 
 	private updateStatusText(custom?: string): void {
+		if (!this.statusLabelEl) return;
 		if (custom) {
-			this.statusTextEl.setText(custom);
+			this.statusLabelEl.setText(custom);
 			return;
 		}
-		const meta = AGENT_ENGINES.find((e) => e.key === this.activeEngine);
 		if (this.isGenerating) {
-			const elapsed = this.generationStartedAt > 0
-				? Math.floor((Date.now() - this.generationStartedAt) / 1000)
-				: 0;
-			const timerSuffix = elapsed > 0 ? ` · ${elapsed}s` : "";
-			this.statusTextEl.setText(`Running ${meta?.label ?? "agent"}…${timerSuffix}`);
+			const elapsed =
+				this.generationStartedAt > 0
+					? Math.floor((Date.now() - this.generationStartedAt) / 1000)
+					: 0;
+			this.statusLabelEl.setText(elapsed > 0 ? `Running · ${elapsed}s` : "Running…");
 		} else {
-			this.statusTextEl.setText(`${meta?.label ?? "Agent"} ready`);
+			this.statusLabelEl.setText("");
 		}
 	}
 
 	private updateInlineControls(): void {
-		if (!this.inlineModelSelectEl || !this.cliPermBtnEl) return;
+		if (!this.modelSelectEl || !this.cliPermBtnEl || !this.engineSelectEl) return;
+		this.engineSelectEl.value = this.activeEngine;
+		this.modeSelectEl.value = this.workflowMode;
+
 		const meta = AGENT_ENGINES.find((e) => e.key === this.activeEngine);
-		if (this.activeEngine === "ollama" && this.ollamaModels.length > 0) {
-			this.inlineModelSelectEl.empty();
-			for (const model of this.ollamaModels) {
-				const opt = this.inlineModelSelectEl.createEl("option", { text: model, value: model });
-				if (model === this.selectedOllamaModel) opt.selected = true;
+
+		// Populate model selector
+		this.modelSelectEl.empty();
+		const models =
+			this.activeEngine === "ollama"
+				? this.ollamaModels
+				: [...(meta?.models ?? [])];
+
+		if (models.length > 0) {
+			this.modelSelectEl.createEl("option", { text: "Default model", value: "" });
+			for (const m of models) {
+				const opt = this.modelSelectEl.createEl("option", { text: m, value: m });
+				if (m === this.selectedModel) opt.selected = true;
 			}
-			this.inlineModelSelectEl.show();
+			this.modelSelectEl.show();
 		} else {
-			this.inlineModelSelectEl.hide();
+			this.modelSelectEl.hide();
 		}
 
+		// Permission toggle (only for CLI agents in agent mode)
 		if (meta?.type === "cli" && (this.activeEngine === "claude-cli" || this.activeEngine === "antigravity-cli")) {
 			const autoApprove = this.plugin.settings.dangerouslySkipPermissions;
 			this.cliPermBtnEl.empty();
-			setIcon(this.cliPermBtnEl.createSpan(), autoApprove ? "shield-alert" : "shield-check");
-			this.cliPermBtnEl.createSpan({ text: autoApprove ? "Auto-approve" : "Safe mode" });
-			if (autoApprove) this.cliPermBtnEl.addClass("is-warning");
-			else this.cliPermBtnEl.removeClass("is-warning");
+			setIcon(this.cliPermBtnEl, autoApprove ? "shield-alert" : "shield-check");
+			this.cliPermBtnEl.toggleClass("is-warning", autoApprove);
 			this.cliPermBtnEl.title = autoApprove
-				? "CLI runs with --dangerously-skip-permissions (click to switch to safe mode)"
-				: "CLI asks for permission before edits/commands (click to toggle auto-approve)";
+				? "Auto-approve enabled (--dangerously-skip-permissions). Click for safe mode."
+				: "Safe mode (asks permission). Click to toggle auto-approve.";
 			this.cliPermBtnEl.show();
 		} else {
 			this.cliPermBtnEl.hide();
 		}
+
+		// MCP badge
+		const mcpServers = getConfiguredMcpServers(this.plugin.app, this.plugin.settings);
+		this.mcpBtnEl.empty();
+		setIcon(this.mcpBtnEl, "plug");
+		if (mcpServers.length > 0) {
+			this.mcpBtnEl.createSpan({ text: `${mcpServers.length}` });
+			this.mcpBtnEl.addClass("has-servers");
+			this.mcpBtnEl.title = `${mcpServers.length} MCP server(s) active`;
+		} else {
+			this.mcpBtnEl.removeClass("has-servers");
+			this.mcpBtnEl.title = "MCP servers (click for info)";
+		}
+		if (meta?.supportsMcp) this.mcpBtnEl.show();
+		else this.mcpBtnEl.hide();
 	}
 
 	private updateEngineUI(): void {
 		this.updatePlaceholder();
-		this.updateCwdPill();
 		this.updateStatusText();
 		this.updateInlineControls();
 		void this.initEngineStatus();
@@ -700,96 +1255,47 @@ export class AgentChatUI {
 		if (this.activeEngine === "ollama") {
 			this.ollamaModels = await fetchOllamaModels(this.plugin.settings.ollamaApiUrl);
 			if (this.ollamaModels.length > 0) {
-				if (!this.selectedOllamaModel || !this.ollamaModels.includes(this.selectedOllamaModel)) {
-					this.selectedOllamaModel = this.ollamaModels[0] ?? "";
+				if (!this.selectedModel || !this.ollamaModels.includes(this.selectedModel)) {
+					this.selectedModel = this.ollamaModels[0] ?? "";
 				}
 				this.statusDotEl.className = "agent-status-dot is-ready";
-				this.updateStatusText(`Ollama ready: ${this.ollamaModels.length} models found`);
+				this.statusDotEl.title = `Ollama ready (${this.ollamaModels.length} models)`;
 			} else {
 				this.statusDotEl.className = "agent-status-dot is-error";
-				this.updateStatusText("Ollama not running or no models installed");
+				this.statusDotEl.title = "Ollama not running or no models installed";
 			}
 			this.updateInlineControls();
-		} else {
-			const meta = AGENT_ENGINES.find((e) => e.key === this.activeEngine);
-			if (meta?.type === "cli") {
-				if (this.activeEngine === "custom-cli") {
-					const customBin = this.plugin.settings.customCliCommand.trim().split(/\s+/)[0] ?? "";
-					if (!customBin) {
-						this.statusDotEl.className = "agent-status-dot is-warning";
-						this.updateStatusText("Custom CLI command not configured");
-						return;
-					}
-					const res = await detectCli(customBin);
-					if (res.found) {
-						this.statusDotEl.className = "agent-status-dot is-ready";
-						this.updateStatusText(`Custom CLI ready (${res.path})`);
-					} else {
-						this.statusDotEl.className = "agent-status-dot is-warning";
-						this.updateStatusText(`"${customBin}" not found in PATH`);
-					}
-					return;
-				}
-				const bin = meta.defaultCommand || "claude";
-				const custom =
-					this.activeEngine === "claude-cli"
-						? this.plugin.settings.claudeCliPath
-						: this.activeEngine === "antigravity-cli"
-							? this.plugin.settings.antigravityCliPath
-							: this.plugin.settings.codexCliPath;
-				const res = await detectCli(bin, custom);
-				if (res.found) {
-					this.statusDotEl.className = "agent-status-dot is-ready";
-					this.updateStatusText(`${meta.label} ready (${res.version ?? "installed"})`);
-				} else {
-					this.statusDotEl.className = "agent-status-dot is-warning";
-					this.updateStatusText(`${meta.label} not detected in standard PATH`);
-				}
-			} else {
-				this.statusDotEl.className = "agent-status-dot is-ready";
-			}
-		}
-	}
-
-	public async checkConnection(): Promise<void> {
-		new Notice(t("agent.notice.checkingConnection", { engine: this.activeEngine }));
-		await this.initEngineStatus();
-		new Notice(t("agent.notice.connectionCheckComplete"));
-	}
-
-	// ── Context Staging ───────────────────────────────────────
-
-	public stageContext(name: string, content: string, path = ""): void {
-		this.stagedContext.push({ name, content, path });
-		this.renderContextTray();
-	}
-
-	private renderContextTray(): void {
-		if (this.stagedContext.length === 0) {
-			this.contextTrayEl.empty();
-			this.contextTrayEl.hide();
 			return;
 		}
 
-		this.contextTrayEl.empty();
-		this.contextTrayEl.show();
-
-		const title = this.contextTrayEl.createDiv({ cls: "agent-context-tray-title" });
-		title.createSpan({ text: t("agent.attachedContext", { count: this.stagedContext.length }) });
-
-		const pillsContainer = this.contextTrayEl.createDiv({ cls: "agent-context-pills" });
-		this.stagedContext.forEach((item, idx) => {
-			const pill = pillsContainer.createDiv({ cls: "agent-context-pill" });
-			const iconSpan = pill.createSpan({ cls: "agent-pill-icon" });
-			setIcon(iconSpan, "file-text");
-			pill.createSpan({ text: item.name });
-
-			const removeBtn = pill.createSpan({ cls: "agent-pill-remove", text: "✕" });
-			removeBtn.addEventListener("click", () => {
-				this.stagedContext.splice(idx, 1);
-				this.renderContextTray();
-			});
-		});
+		const meta = AGENT_ENGINES.find((e) => e.key === this.activeEngine);
+		if (meta?.type === "cli") {
+			let bin: string;
+			let custom = "";
+			if (this.activeEngine === "custom-cli") {
+				bin = this.plugin.settings.customCliCommand.trim().split(/\s+/)[0] ?? "";
+				if (!bin) {
+					this.statusDotEl.className = "agent-status-dot is-warning";
+					this.statusDotEl.title = "Custom CLI command not configured";
+					return;
+				}
+			} else {
+				const resolved = resolveCliEngineBinary(this.activeEngine, this.plugin.settings);
+				bin = resolved.binName;
+				custom = resolved.customPath;
+			}
+			const res = await detectCli(bin, custom);
+			if (res.found) {
+				this.statusDotEl.className = "agent-status-dot is-ready";
+				this.statusDotEl.title = `${meta.label} ready (${res.version ?? res.path})`;
+			} else {
+				this.statusDotEl.className = "agent-status-dot is-warning";
+				this.statusDotEl.title = `${meta.label} not found in PATH`;
+			}
+		} else {
+			this.statusDotEl.className = "agent-status-dot is-ready";
+			this.statusDotEl.title = `${meta?.label ?? "API"} ready`;
+		}
 	}
 
 	public injectContext(text: string, executeImmediately = false): void {
@@ -817,6 +1323,7 @@ export class AgentChatUI {
 				m.content,
 				m.contextFiles,
 				m.tools,
+				m.attachments,
 			);
 			if (m.thoughts && thoughtEl) {
 				thoughtEl.parentElement?.show();
@@ -833,26 +1340,26 @@ export class AgentChatUI {
 		const card = this.chatLogEl.createDiv({ cls: "agent-welcome-card" });
 		const iconEl = card.createDiv({ cls: "agent-welcome-icon" });
 		setIcon(iconEl, "sparkles");
-		card.createEl("h3", { text: t("agent.emptyTitle") });
+		card.createEl("h3", { text: "Full-vault agent" });
 
+		const cwd = getCliWorkingDirectory(this.plugin.app, this.plugin.settings);
+		const folderName = cwd ? cwd.split(/[/\\]/).pop() : "Vault";
 		card.createEl("p", {
-			text: t("agent.emptySubtitle"),
+			text: `Working in ${folderName || "vault"}. Mention notes with @, paste images, or use / for commands.`,
 		});
 
 		const quickChips = card.createDiv({ cls: "agent-quick-chips" });
 		const samplePrompts = [
-			{ label: t("agent.starter.askVaultLabel"), isVault: true, text: t("agent.starter.askVaultText") },
-			{ label: t("agent.starter.summarizeLabel"), isVault: false, text: t("agent.starter.summarizeText") },
-			{ label: t("agent.starter.todoLabel"), isVault: true, text: t("agent.starter.todoText") },
-			{ label: t("agent.starter.outlineLabel"), isVault: false, text: t("agent.starter.outlineText") },
+			{ label: "Search vault", isVault: true, text: "Find key notes and summarize the main themes across my vault." },
+			{ label: "Summarize active note", isVault: false, text: "Summarize the active note and list key takeaways." },
+			{ label: "Find TODOs", isVault: true, text: "Search the vault for open TODOs and action items." },
+			{ label: "Plan a refactor", isVault: false, text: "Analyze the structure of this note and propose improvements." },
 		];
 
 		for (const p of samplePrompts) {
 			const chip = quickChips.createEl("button", { cls: "agent-quick-chip", text: p.label });
 			chip.addEventListener("click", () => {
-				if (p.isVault) {
-					this.toggleAskVault(true);
-				}
+				if (p.isVault) this.toggleAskVault(true);
 				this.inputEl.value = p.text;
 				this.inputEl.dispatchEvent(new Event("input"));
 				this.inputEl.focus();
@@ -865,6 +1372,7 @@ export class AgentChatUI {
 		content: string,
 		contextFiles?: string[],
 		tools?: AgentMessage["tools"],
+		attachments?: AgentAttachment[],
 	): {
 		wrapper: HTMLElement;
 		bodyEl: HTMLElement;
@@ -878,14 +1386,30 @@ export class AgentChatUI {
 		const wrapper = this.chatLogEl.createDiv({ cls: `agent-msg-wrapper ${role}` });
 		const bubble = wrapper.createDiv({ cls: `agent-bubble ${role}` });
 
-		// Attached context badges for user messages
-		if (role === "user" && contextFiles && contextFiles.length > 0) {
-			const ctxContainer = bubble.createDiv({ cls: "agent-bubble-context-list" });
-			for (const f of contextFiles) {
-				const badge = ctxContainer.createSpan({ cls: "agent-bubble-context-badge" });
-				const icon = badge.createSpan({ cls: "agent-badge-icon" });
-				setIcon(icon, f.startsWith("📚") ? "book-open" : "paperclip");
-				badge.createSpan({ text: f });
+		if (role === "user") {
+			const hasChips = (contextFiles && contextFiles.length > 0) || (attachments && attachments.length > 0);
+			if (hasChips) {
+				const ctxContainer = bubble.createDiv({ cls: "agent-bubble-context-list" });
+				if (attachments) {
+					for (const att of attachments) {
+						if (att.kind === "image" && att.dataUrl) {
+							const imgChip = ctxContainer.createSpan({ cls: "agent-bubble-context-badge" });
+							imgChip.createEl("img", {
+								cls: "agent-image-thumb",
+								attr: { src: att.dataUrl, alt: att.name },
+							});
+							imgChip.createSpan({ text: att.name });
+						}
+					}
+				}
+				if (contextFiles) {
+					for (const f of contextFiles) {
+						const badge = ctxContainer.createSpan({ cls: "agent-bubble-context-badge" });
+						const icon = badge.createSpan({ cls: "agent-badge-icon" });
+						setIcon(icon, f.startsWith("📚") ? "book-open" : "paperclip");
+						badge.createSpan({ text: f });
+					}
+				}
 			}
 		}
 
@@ -904,13 +1428,13 @@ export class AgentChatUI {
 			if (!tools || tools.length === 0) {
 				toolsEl.hide();
 			} else {
-				for (const t of tools) {
+				for (const item of tools) {
 					this.upsertToolCard(toolsEl, {
-						id: `${t.name}-${Math.random()}`,
-						name: t.name,
-						input: t.input,
-						output: t.output,
-						status: t.status,
+						id: `${item.name}-${Math.random()}`,
+						name: item.name,
+						input: item.input,
+						output: item.output,
+						status: item.status,
 					});
 				}
 			}
@@ -929,7 +1453,6 @@ export class AgentChatUI {
 			stderrDetails.hide();
 		}
 
-		// Message footer actions for assistant
 		if (role === "assistant") {
 			const actionsBar = wrapper.createDiv({ cls: "agent-msg-actions" });
 
@@ -969,6 +1492,34 @@ export class AgentChatUI {
 			saveNoteBtn.addEventListener("click", () => {
 				void this.saveTextToNote(content);
 			});
+
+			const retryBtn = actionsBar.createEl("button", {
+				cls: "agent-action-btn",
+				attr: { "aria-label": "Retry prompt" },
+			});
+			setIcon(retryBtn, "rotate-cw");
+			retryBtn.title = "Retry last prompt";
+			retryBtn.addEventListener("click", () => {
+				if (this.isGenerating) return;
+				const allWrappers = Array.from(this.chatLogEl.querySelectorAll(".agent-msg-wrapper"));
+				const msgIdx = allWrappers.indexOf(wrapper);
+				if (msgIdx < 0) return;
+
+				// Find the user prompt immediately preceding this assistant response
+				let userIdx = -1;
+				for (let i = Math.min(msgIdx, this.messages.length - 1); i >= 0; i--) {
+					if (this.messages[i]?.role === "user") {
+						userIdx = i;
+						break;
+					}
+				}
+				const targetUser = userIdx >= 0 ? this.messages[userIdx] : undefined;
+				if (!targetUser) return;
+
+				this.messages = this.messages.slice(0, userIdx);
+				this.renderMessages();
+				void this.sendMessageDirect(targetUser.content);
+			});
 		}
 
 		this.scrollToBottom();
@@ -989,6 +1540,9 @@ export class AgentChatUI {
 		card.removeClass("is-running", "is-done", "is-error");
 		card.addClass(`is-${event.status}`);
 
+		const extractedDiff = extractEditDiffFromTool(event.name, event.input);
+		const diffResult = extractedDiff ? computeWordDiff(extractedDiff.oldText, extractedDiff.newText) : null;
+
 		const summary = card.createEl("summary", { cls: "agent-tool-summary" });
 		const iconEl = summary.createSpan({ cls: "agent-tool-icon" });
 		setIcon(
@@ -999,19 +1553,106 @@ export class AgentChatUI {
 					? "alert-circle"
 					: "check-circle-2",
 		);
-		summary.createSpan({ cls: "agent-tool-name", text: event.name });
+		summary.createSpan({
+			cls: "agent-tool-name",
+			text: formatToolSummaryLabel(event.name, event.input),
+		});
+
+		if (diffResult) {
+			const stats = summary.createSpan({ cls: "agent-diff-stats" });
+			if (diffResult.additions > 0) {
+				stats.createSpan({ cls: "agent-diff-stat-add", text: `+${diffResult.additions}` });
+			}
+			if (diffResult.deletions > 0) {
+				stats.createSpan({ cls: "agent-diff-stat-del", text: `-${diffResult.deletions}` });
+			}
+		}
+
 		summary.createSpan({
 			cls: "agent-tool-status",
 			text: event.status === "running" ? "Running" : event.status === "error" ? "Error" : "Done",
 		});
 
-		if (event.input) {
-			const inputPre = card.createEl("pre", { cls: "agent-tool-pre" });
-			inputPre.createEl("code", { text: event.input });
+		if (extractedDiff && diffResult) {
+			const diffWrap = card.createDiv({ cls: "agent-diff-preview" });
+			const diffHeader = diffWrap.createDiv({ cls: "agent-diff-header" });
+			diffHeader.createSpan({ cls: "agent-diff-path", text: extractedDiff.filePath });
+
+			const diffActions = diffHeader.createDiv({ cls: "agent-diff-actions" });
+
+			if (extractedDiff.oldText && !extractedDiff.isNewFile) {
+				const revertBtn = diffActions.createEl("button", {
+					cls: "agent-diff-open-btn",
+					text: "Revert",
+				});
+				revertBtn.addEventListener("click", (e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					void this.revertToolEdit(extractedDiff.filePath, extractedDiff.oldText, extractedDiff.newText);
+				});
+			}
+
+			const openBtn = diffActions.createEl("button", {
+				cls: "agent-diff-open-btn",
+				text: "Open",
+			});
+			openBtn.addEventListener("click", (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				const file = this.plugin.app.vault.getAbstractFileByPath(extractedDiff.filePath);
+				if (file instanceof TFile) {
+					void this.plugin.app.workspace.getLeaf(false).openFile(file);
+				} else {
+					new Notice(`File not found in vault: ${extractedDiff.filePath}`);
+				}
+			});
+
+			const diffBody = diffWrap.createDiv({ cls: "agent-diff-body" });
+			for (const seg of diffResult.segments) {
+				if (seg.type === "equal") {
+					diffBody.createSpan({ cls: "agent-diff-eq", text: seg.text });
+				} else if (seg.type === "add") {
+					diffBody.createSpan({ cls: "agent-diff-add", text: seg.text });
+				} else {
+					diffBody.createSpan({ cls: "agent-diff-del", text: seg.text });
+				}
+			}
+			// Auto-open diff preview for edits
+			card.open = true;
+		} else {
+			if (event.input) {
+				const inputPre = card.createEl("pre", { cls: "agent-tool-pre" });
+				inputPre.createEl("code", { text: event.input });
+			}
+			if (event.output) {
+				const outPre = card.createEl("pre", { cls: "agent-tool-pre agent-tool-output" });
+				outPre.createEl("code", { text: event.output });
+			}
 		}
-		if (event.output) {
-			const outPre = card.createEl("pre", { cls: "agent-tool-pre agent-tool-output" });
-			outPre.createEl("code", { text: event.output });
+	}
+
+	private async revertToolEdit(filePath: string, oldText: string, newText: string): Promise<void> {
+		const abstract = this.plugin.app.vault.getAbstractFileByPath(filePath);
+		if (!(abstract instanceof TFile)) {
+			new Notice(`Cannot revert: "${filePath}" not found in vault.`);
+			return;
+		}
+		try {
+			let reverted = false;
+			await this.plugin.app.vault.process(abstract, (data) => {
+				if (newText && data.includes(newText)) {
+					reverted = true;
+					return data.replace(newText, oldText);
+				}
+				return data;
+			});
+			if (reverted) {
+				new Notice(`Reverted edit in ${filePath}`);
+			} else {
+				new Notice(`Could not match edited snippet in ${filePath} (file may have changed).`);
+			}
+		} catch (err) {
+			new Notice(`Failed to revert ${filePath}: ${String(err)}`);
 		}
 	}
 
@@ -1072,33 +1713,66 @@ export class AgentChatUI {
 
 	private async handleSend(): Promise<void> {
 		const text = this.inputEl.value.trim();
-		if (!text) return;
+		if (!text && this.attachments.length === 0) return;
+
+		if (text.startsWith("/") && !text.includes(" ")) {
+			const matched = SLASH_COMMANDS.find((c) => c.cmd === text.toLowerCase());
+			if (matched) {
+				this.inputEl.value = "";
+				this.inputEl.style.removeProperty("height");
+				this.executeSlashCommand(matched.cmd);
+				return;
+			}
+		}
+
 		this.inputEl.value = "";
 		this.inputEl.style.removeProperty("height");
 		this.sendBtnEl.disabled = true;
 
-		await this.sendMessageDirect(text);
+		await this.sendMessageDirect(text || "Please inspect the attached context.");
 	}
 
 	private async sendMessageDirect(userPrompt: string): Promise<void> {
 		if (this.isGenerating) return;
 
 		let promptWithContext = userPrompt;
-		const contextNames = this.stagedContext.map((c) => c.name);
+		const currentAttachments = [...this.attachments];
+
+		// Auto-include active note if enabled and not already attached
+		const activeFile = this.plugin.app.workspace.getActiveFile();
+		if (
+			this.includeActiveNote &&
+			activeFile &&
+			!currentAttachments.some((a) => a.path === activeFile.path)
+		) {
+			try {
+				const activeContent = await this.plugin.app.vault.read(activeFile);
+				currentAttachments.unshift({
+					id: `active-${activeFile.path}`,
+					kind: "file",
+					name: activeFile.basename,
+					path: activeFile.path,
+					content: activeContent.slice(0, this.plugin.settings.maxContextLength),
+				});
+			} catch {
+				// Ignore unreadable active file
+			}
+		}
+
+		const contextNames = currentAttachments.filter((a) => a.kind !== "image").map((c) => c.name);
+		const imageAttachments = currentAttachments
+			.filter((a): a is AgentAttachment & { dataUrl: string } => a.kind === "image" && Boolean(a.dataUrl))
+			.map((a) => ({ name: a.name, dataUrl: a.dataUrl }));
 		const consultedNotes: string[] = [];
 
-		// Automatic Vault Grounding when Ask Vault is active
 		if (this.isAskVaultActive || userPrompt.includes("@vault")) {
 			const cleanQuery = userPrompt.replace(/@vault\b/gi, "").trim();
-			this.updateStatusText("Searching vault notes…");
+			this.updateStatusText("Searching vault…");
 			try {
 				const vaultResults = await VaultQueryService.queryVault(
 					this.plugin.app,
 					cleanQuery || userPrompt,
-					{
-						maxNotes: 4,
-						maxCharsPerNote: 2000,
-					},
+					{ maxNotes: 4, maxCharsPerNote: 2000 },
 				);
 				if (vaultResults.length > 0) {
 					consultedNotes.push(...vaultResults.map((r) => r.title));
@@ -1110,22 +1784,23 @@ export class AgentChatUI {
 			}
 		}
 
-		if (this.stagedContext.length > 0) {
-			const ctxBlocks = this.stagedContext
-				.map((c) => `--- File: ${c.name} ---\n${c.content}\n--- End of ${c.name} ---`)
+		const textAttachments = currentAttachments.filter((a) => a.kind !== "image" && a.content);
+		if (textAttachments.length > 0) {
+			const ctxBlocks = textAttachments
+				.map((c) => `--- ${c.kind === "folder" ? "Folder" : "File"}: ${c.path} ---\n${c.content}\n--- End of ${c.path} ---`)
 				.join("\n\n");
 			promptWithContext = `${this.plugin.settings.contextPrefix ? `${this.plugin.settings.contextPrefix}\n\n` : ""}${ctxBlocks}\n\nUser Question:\n${promptWithContext}`;
-			this.stagedContext = [];
-			this.renderContextTray();
 		}
+
+		this.attachments = [];
+		this.renderAttachmentChips();
 
 		const allContextBadges = [
 			...contextNames,
 			...consultedNotes.map((n) => `📚 ${n}`),
 		];
 
-		// Append user message to log & state
-		this.appendMessage("user", userPrompt, allContextBadges);
+		this.appendMessage("user", userPrompt, allContextBadges, undefined, currentAttachments);
 		this.messages.push({
 			id: Date.now().toString(),
 			role: "user",
@@ -1133,21 +1808,18 @@ export class AgentChatUI {
 			timestamp: Date.now(),
 			engine: this.activeEngine,
 			contextFiles: allContextBadges,
+			attachments: currentAttachments.length > 0 ? currentAttachments : undefined,
 		});
 
-		// Save session and auto-derive title from first message
 		if (this.activeSessionId) {
 			const updated = this.plugin.chatHistory.updateSessionMessages(
 				this.activeSessionId,
 				this.messages,
 				this.activeEngine,
 			);
-			if (updated) {
-				this.updateSessionTitleDisplay();
-			}
+			if (updated) this.updateSessionTitleDisplay();
 		}
 
-		// Start generation
 		this.setGeneratingState(true);
 
 		const { bodyEl, thoughtEl, toolsEl, stderrEl } = this.appendMessage("assistant", "");
@@ -1183,10 +1855,8 @@ export class AgentChatUI {
 		};
 
 		const onToolEvent = (event: CliToolEvent) => {
-			if (bodyEl.querySelector(".agent-typing-dot")) {
-				bodyEl.empty();
-			}
-			const existing = trackedTools.find((t) => t.id === event.id);
+			if (bodyEl.querySelector(".agent-typing-dot")) bodyEl.empty();
+			const existing = trackedTools.find((item) => item.id === event.id);
 			if (existing) {
 				existing.status = event.status;
 				if (event.output !== undefined) existing.output = event.output;
@@ -1207,14 +1877,9 @@ export class AgentChatUI {
 		};
 
 		const onChunk = (chunk: string) => {
-			if (bodyEl.querySelector(".agent-typing-dot")) {
-				bodyEl.empty();
-			}
+			if (bodyEl.querySelector(".agent-typing-dot")) bodyEl.empty();
 
-			// Process thinking tags if present
-			if (chunk.includes("<think>")) {
-				insideThought = true;
-			}
+			if (chunk.includes("<think>")) insideThought = true;
 
 			if (insideThought) {
 				if (chunk.includes("</think>")) {
@@ -1288,57 +1953,92 @@ export class AgentChatUI {
 		const meta = AGENT_ENGINES.find((e) => e.key === this.activeEngine);
 
 		if (meta?.type === "cli") {
+			let cliPrompt = promptWithContext;
+			// Fallback multi-turn history for CLIs without native --resume session ID
+			if (!this.cliSessionId && this.messages.length > 1) {
+				const prior = this.messages
+					.slice(0, -1)
+					.slice(-6)
+					.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 800)}`)
+					.join("\n\n");
+				if (prior) {
+					cliPrompt = `Previous conversation:\n${prior}\n\nCurrent request:\n${cliPrompt}`;
+				}
+			}
+
 			this.cliHandle = executeCliPrompt({
 				app: this.plugin.app,
 				settings: this.plugin.settings,
 				engine: this.activeEngine,
-				prompt: promptWithContext,
+				prompt: cliPrompt,
+				model: this.selectedModel || undefined,
+				workflowMode: this.workflowMode,
+				cliSessionId: this.cliSessionId,
+				imageAttachments,
 				onChunk,
 				onThoughtChunk,
 				onToolEvent,
+				onSessionId: (sid) => {
+					this.cliSessionId = sid;
+					if (this.activeSessionId) {
+						const sess = this.plugin.chatHistory.getSession(this.activeSessionId);
+						if (sess) sess.cliSessionId = sid;
+					}
+				},
 				onStderr,
 				onDone,
 				onError,
 			});
-		} else if (this.activeEngine === "anthropic-api") {
-			this.abortController = new AbortController();
-			const history = this.messages.map((m) => ({ role: m.role, content: m.content }));
-			void streamAnthropic({
-				apiKey: this.plugin.settings.anthropicApiKey,
-				model: this.plugin.settings.anthropicModel,
-				messages: history,
-				systemPrompt: "You are an expert AI assistant helping with research and note-taking inside Obsidian.",
-				onChunk,
-				onDone,
-				onError,
-				signal: this.abortController.signal,
+		} else {
+			const history = this.messages.map((m, idx) => {
+				const isLast = idx === this.messages.length - 1;
+				const imgs = m.attachments
+					?.filter((a): a is AgentAttachment & { dataUrl: string } => a.kind === "image" && Boolean(a.dataUrl))
+					.map((a) => ({ dataUrl: a.dataUrl, mimeType: a.mimeType }));
+				return {
+					role: m.role,
+					content: isLast ? promptWithContext : m.content,
+					images: imgs && imgs.length > 0 ? imgs : undefined,
+				};
 			});
-		} else if (this.activeEngine === "openai-api") {
-			this.abortController = new AbortController();
-			const history = this.messages.map((m) => ({ role: m.role, content: m.content }));
-			void streamOpenAI({
-				apiKey: this.plugin.settings.openaiApiKey,
-				baseUrl: this.plugin.settings.openaiBaseUrl,
-				model: this.plugin.settings.openaiModel,
-				messages: history,
-				systemPrompt: "You are an expert AI coding and writing assistant in Obsidian.",
-				onChunk,
-				onDone,
-				onError,
-				signal: this.abortController.signal,
-			});
-		} else if (this.activeEngine === "ollama") {
-			this.abortController = new AbortController();
-			const history = this.messages.map((m) => ({ role: m.role, content: m.content }));
-			void streamOllama({
-				baseUrl: this.plugin.settings.ollamaApiUrl,
-				model: this.selectedOllamaModel || "llama3",
-				messages: history,
-				onChunk,
-				onDone,
-				onError,
-				signal: this.abortController.signal,
-			});
+
+			if (this.activeEngine === "anthropic-api") {
+				this.abortController = new AbortController();
+				void streamAnthropic({
+					apiKey: this.plugin.settings.anthropicApiKey,
+					model: this.selectedModel || this.plugin.settings.anthropicModel,
+					messages: history,
+					systemPrompt: "You are an expert AI assistant helping with research and note-taking inside Obsidian.",
+					onChunk,
+					onDone,
+					onError,
+					signal: this.abortController.signal,
+				});
+			} else if (this.activeEngine === "openai-api") {
+				this.abortController = new AbortController();
+				void streamOpenAI({
+					apiKey: this.plugin.settings.openaiApiKey,
+					baseUrl: this.plugin.settings.openaiBaseUrl,
+					model: this.selectedModel || this.plugin.settings.openaiModel,
+					messages: history,
+					systemPrompt: "You are an expert AI coding and writing assistant in Obsidian.",
+					onChunk,
+					onDone,
+					onError,
+					signal: this.abortController.signal,
+				});
+			} else if (this.activeEngine === "ollama") {
+				this.abortController = new AbortController();
+				void streamOllama({
+					baseUrl: this.plugin.settings.ollamaApiUrl,
+					model: this.selectedModel || "llama3",
+					messages: history,
+					onChunk,
+					onDone,
+					onError,
+					signal: this.abortController.signal,
+				});
+			}
 		}
 	}
 
@@ -1362,7 +2062,7 @@ export class AgentChatUI {
 		} else {
 			this.generationStartedAt = 0;
 			this.sendBtnEl.empty();
-			setIcon(this.sendBtnEl, "send");
+			setIcon(this.sendBtnEl, "arrow-up");
 			this.sendBtnEl.classList.remove("is-generating");
 			this.statusDotEl.className = "agent-status-dot is-ready";
 			this.inputEl.dispatchEvent(new Event("input"));

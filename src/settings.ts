@@ -5,7 +5,7 @@ import { GitHubIssueModal } from "./modals/GitHubIssueModal";
 import { renderFundingButtons } from "./modals/supportButtons";
 import { renderSiblingPluginsSection } from "./modals/siblingPlugins";
 import { getCleanUserAgent, getServiceKey, normalizeUrl } from "./utils";
-import { AGENT_ENGINES, type AgentEngineKey, type UIMode } from "./types/agent";
+import { AGENT_ENGINES, type AgentEngineKey, type AgentWorkflowMode, type UIMode } from "./types/agent";
 import { detectCli, findExecutable, isDesktopNodeAvailable, getCliWorkingDirectory } from "./services/AgentCliService";
 import { SUPPORTED_LOCALES, setLocale, t } from "./i18n";
 
@@ -71,15 +71,23 @@ export interface DockSettings {
 	defaultMode: UIMode;
 	splitPanelMode: UIMode;
 	agentEngine: AgentEngineKey;
+	agentWorkflowMode: AgentWorkflowMode;
+	agentModelOverrides: Record<string, string>;
 	claudeCliPath: string;
 	antigravityCliPath: string;
 	codexCliPath: string;
+	opencodeCliPath: string;
+	piCliPath: string;
+	grokCliPath: string;
+	deepseekCliPath: string;
 	customCliCommand: string;
 	cliWorkingDirectory: string;
 	useVaultAsCliCwd: boolean;
 	dangerouslySkipPermissions: boolean;
 	cliCustomArgs: string;
 	cliEnvironmentVariables: string;
+	mcpAutoDiscoverVault: boolean;
+	mcpServersJson: string;
 	anthropicApiKey: string;
 	anthropicModel: string;
 	openaiApiKey: string;
@@ -131,15 +139,23 @@ export const DEFAULT_SETTINGS: DockSettings = {
 	defaultMode:        "browser",
 	splitPanelMode:     "agent",
 	agentEngine:        "claude-cli",
+	agentWorkflowMode:  "agent",
+	agentModelOverrides: {},
 	claudeCliPath:      "",
 	antigravityCliPath: "",
 	codexCliPath:       "",
+	opencodeCliPath:    "",
+	piCliPath:          "",
+	grokCliPath:        "",
+	deepseekCliPath:    "",
 	customCliCommand:   "",
 	cliWorkingDirectory: "",
 	useVaultAsCliCwd:   true,
 	dangerouslySkipPermissions: false,
 	cliCustomArgs:      "",
 	cliEnvironmentVariables: "",
+	mcpAutoDiscoverVault: true,
+	mcpServersJson:     "",
 	anthropicApiKey:    "",
 	anthropicModel:     "claude-3-7-sonnet-latest",
 	openaiApiKey:       "",
@@ -662,31 +678,43 @@ export class AIChatSettingTab extends PluginSettingTab {
 					btn.setButtonText(t("settings.agent.scanBtn"));
 					btn.setDisabled(true);
 
-					const claudeRes = await detectCli("claude", this.plugin.settings.claudeCliPath);
-					const agyRes = await detectCli("agy", this.plugin.settings.antigravityCliPath);
-					const codexRes = await detectCli("codex", this.plugin.settings.codexCliPath);
+					const [claudeRes, agyRes, codexRes, openCodeRes, piRes, grokRes, deepseekRes] = await Promise.all([
+						detectCli("claude", this.plugin.settings.claudeCliPath),
+						detectCli("agy", this.plugin.settings.antigravityCliPath),
+						detectCli("codex", this.plugin.settings.codexCliPath),
+						detectCli("opencode", this.plugin.settings.opencodeCliPath),
+						detectCli("pi", this.plugin.settings.piCliPath),
+						detectCli("grok", this.plugin.settings.grokCliPath),
+						detectCli("deepseek", this.plugin.settings.deepseekCliPath),
+					]);
 
-					if (claudeRes.found && !this.plugin.settings.claudeCliPath) {
-						this.plugin.settings.claudeCliPath = claudeRes.path;
-					}
-					if (agyRes.found && !this.plugin.settings.antigravityCliPath) {
-						this.plugin.settings.antigravityCliPath = agyRes.path;
-					}
-					if (codexRes.found && !this.plugin.settings.codexCliPath) {
-						this.plugin.settings.codexCliPath = codexRes.path;
-					}
+					if (claudeRes.found && !this.plugin.settings.claudeCliPath) this.plugin.settings.claudeCliPath = claudeRes.path;
+					if (agyRes.found && !this.plugin.settings.antigravityCliPath) this.plugin.settings.antigravityCliPath = agyRes.path;
+					if (codexRes.found && !this.plugin.settings.codexCliPath) this.plugin.settings.codexCliPath = codexRes.path;
+					if (openCodeRes.found && !this.plugin.settings.opencodeCliPath) this.plugin.settings.opencodeCliPath = openCodeRes.path;
+					if (piRes.found && !this.plugin.settings.piCliPath) this.plugin.settings.piCliPath = piRes.path;
+					if (grokRes.found && !this.plugin.settings.grokCliPath) this.plugin.settings.grokCliPath = grokRes.path;
+					if (deepseekRes.found && !this.plugin.settings.deepseekCliPath) this.plugin.settings.deepseekCliPath = deepseekRes.path;
 
 					await this.plugin.saveSettings();
 					btn.setButtonText(t("settings.agent.scanBtn"));
 					btn.setDisabled(false);
 					this.renderSettings();
 
+					const foundNames = [
+						claudeRes.found ? "Claude" : null,
+						agyRes.found ? "Antigravity" : null,
+						codexRes.found ? "Codex" : null,
+						openCodeRes.found ? "OpenCode" : null,
+						piRes.found ? "Pi" : null,
+						grokRes.found ? "Grok" : null,
+						deepseekRes.found ? "DeepSeek" : null,
+					].filter((n): n is string => Boolean(n));
+
 					new Notice(
-						t("settings.agent.scanComplete", {
-							claude: claudeRes.found ? t("common.found") : t("common.missing"),
-							agy: agyRes.found ? t("common.found") : t("common.missing"),
-							codex: codexRes.found ? t("common.found") : t("common.missing"),
-						}),
+						foundNames.length > 0
+							? `Detected ${foundNames.length} CLI(s): ${foundNames.join(", ")}`
+							: "No supported CLI agents found in PATH.",
 					);
 				}),
 			);
@@ -726,6 +754,57 @@ export class AIChatSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					}),
 			);
+
+		const extraCliPaths: {
+			name: string;
+			desc: string;
+			placeholder: string;
+			get: () => string;
+			set: (v: string) => void;
+		}[] = [
+			{
+				name: "OpenCode CLI path",
+				desc: "Path to the opencode executable (optional if in PATH).",
+				placeholder: findExecutable("opencode") || "opencode",
+				get: () => this.plugin.settings.opencodeCliPath,
+				set: (v) => { this.plugin.settings.opencodeCliPath = v; },
+			},
+			{
+				name: "Pi CLI path",
+				desc: "Path to the pi executable (optional if in PATH).",
+				placeholder: findExecutable("pi") || "pi",
+				get: () => this.plugin.settings.piCliPath,
+				set: (v) => { this.plugin.settings.piCliPath = v; },
+			},
+			{
+				name: "Grok CLI path",
+				desc: "Path to the grok executable (optional if in PATH).",
+				placeholder: findExecutable("grok") || "grok",
+				get: () => this.plugin.settings.grokCliPath,
+				set: (v) => { this.plugin.settings.grokCliPath = v; },
+			},
+			{
+				name: "DeepSeek CLI path",
+				desc: "Path to the deepseek executable (optional if in PATH).",
+				placeholder: findExecutable("deepseek") || "deepseek",
+				get: () => this.plugin.settings.deepseekCliPath,
+				set: (v) => { this.plugin.settings.deepseekCliPath = v; },
+			},
+		];
+
+		for (const cli of extraCliPaths) {
+			new Setting(containerEl)
+				.setName(cli.name)
+				.setDesc(cli.desc)
+				.addText(txt =>
+					txt.setPlaceholder(cli.placeholder)
+						.setValue(cli.get())
+						.onChange(async v => {
+							cli.set(v.trim());
+							await this.plugin.saveSettings();
+						}),
+				);
+		}
 
 		new Setting(containerEl)
 			.setName(t("settings.agent.customCmd"))
@@ -799,6 +878,33 @@ export class AIChatSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.cliEnvironmentVariables)
 					.onChange(async v => {
 						this.plugin.settings.cliEnvironmentVariables = v;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		// MCP (Model Context Protocol)
+		new Setting(containerEl).setName("MCP servers").setHeading();
+
+		new Setting(containerEl)
+			.setName("Auto-discover vault .mcp.json")
+			.setDesc("Automatically load MCP server definitions from .mcp.json in your vault root when running compatible CLI agents.")
+			.addToggle(tog =>
+				tog.setValue(this.plugin.settings.mcpAutoDiscoverVault)
+					.onChange(async v => {
+						this.plugin.settings.mcpAutoDiscoverVault = v;
+						await this.plugin.saveSettings();
+						this.plugin.rerenderOpenViews();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Additional MCP servers JSON")
+			.setDesc("Optional JSON object mapping server names to command, args, or URL configs (merged with the vault MCP config).")
+			.addTextArea(txt =>
+				txt.setPlaceholder('{\n  "filesystem": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] }\n}')
+					.setValue(this.plugin.settings.mcpServersJson)
+					.onChange(async v => {
+						this.plugin.settings.mcpServersJson = v;
 						await this.plugin.saveSettings();
 					}),
 			);
