@@ -18,6 +18,13 @@ main.js
 # obsidian
 data.json
 chats.json
+.mcp.json
+
+# secrets / env
+.env
+.env.*
+*.pem
+*.key
 
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store
